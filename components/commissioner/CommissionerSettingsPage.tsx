@@ -11,6 +11,7 @@ import {
 import { avatarSrc, initials } from "@/lib/avatar";
 import { useSavedFlash } from "@/lib/useSavedFlash";
 import SaveBar from "@/components/ui/SaveBar";
+import NumberField from "@/components/ui/NumberField";
 import Toggle from "@/components/ui/Toggle";
 import {
   FREE_AGENCY_LABEL,
@@ -84,6 +85,8 @@ type Draft = {
   logo: string | null;
   isPublic: boolean;
   setupMode: LeagueSetupMode;
+  /** V5 — the import deadline as "YYYY-MM-DD", or "" when not set. */
+  importDeadline: string;
   freeAgencyStyle: FreeAgencyStyle;
   trading: TradingRules;
   /** Article 2 — the rate future league years are projected at. */
@@ -136,6 +139,9 @@ function toDraft(settings: LeagueSettings, name: string, logo: string | null, is
     logo,
     isPublic,
     setupMode: settings.setupMode,
+    importDeadline: settings.importDeadline
+      ? settings.importDeadline.slice(0, 10)
+      : "",
     freeAgencyStyle: settings.freeAgencyStyle,
     trading: { ...settings.trading },
     capGrowthPct: settings.capGrowthPct,
@@ -489,6 +495,13 @@ export default function CommissionerSettingsPage() {
     if (form.freeAgencyStyle !== saved.freeAgencyStyle) {
       settingsPatch.freeAgencyStyle = form.freeAgencyStyle;
     }
+    if (form.importDeadline !== saved.importDeadline) {
+      // "Editable until Dec 15" includes Dec 15, so the deadline is the end
+      // of that day.
+      settingsPatch.importDeadline = form.importDeadline
+        ? `${form.importDeadline}T23:59:59.999Z`
+        : null;
+    }
     for (const rule of TRADING_RULES) {
       if (form.trading[rule.key] !== saved.trading[rule.key]) {
         settingsPatch[rule.key] = form.trading[rule.key];
@@ -691,6 +704,31 @@ export default function CommissionerSettingsPage() {
             ) : null}
           </div>
         </div>
+        <Row
+          label="Import deadline"
+          hint="Until this date, setup data such as each team's Repeat Taxpayer history can be edited freely. After it, every change is an override recorded in the league activity log."
+          control={
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                aria-label="Import deadline"
+                value={form.importDeadline}
+                disabled={!canEdit}
+                onChange={(e) => set("importDeadline", e.target.value)}
+                className="rounded-lg border border-brand-border bg-white px-3 py-2 text-sm text-brand-dark outline-none focus:ring-2 focus:ring-brand-cta/30 disabled:bg-brand-soft/50"
+              />
+              {canEdit && form.importDeadline ? (
+                <button
+                  type="button"
+                  onClick={() => set("importDeadline", "")}
+                  className="text-xs font-medium text-brand-muted hover:text-brand-dark"
+                >
+                  Clear
+                </button>
+              ) : null}
+            </div>
+          }
+        />
       </SettingsCard>
 
       <SettingsCard
@@ -735,13 +773,15 @@ export default function CommissionerSettingsPage() {
           hint="How many drafts ahead a pick may be traded. The rule book's own number is 7."
           control={
             <div className="flex items-center gap-2">
-              <input
-                type="number"
+              {/* V5: a plain number input bound to the value snapped back to
+                  1 the moment it was cleared, so a new number could not be
+                  typed. NumberField lets the box sit empty mid-edit and only
+                  settles the number (1-10) when the box is left. */}
+              <NumberField
                 min={1}
-                max={10}
                 value={form.trading.pickTradingWindowDrafts}
                 disabled={!canEdit || !form.trading.allowDraftPickTrading}
-                onChange={(e) =>
+                onChange={(value) =>
                   setForm((f) =>
                     f
                       ? {
@@ -750,7 +790,7 @@ export default function CommissionerSettingsPage() {
                             ...f.trading,
                             pickTradingWindowDrafts: Math.min(
                               10,
-                              Math.max(1, Number(e.target.value) || 1),
+                              Math.max(1, value),
                             ),
                           },
                         }
@@ -768,22 +808,23 @@ export default function CommissionerSettingsPage() {
           hint="How much the cap is assumed to rise each league year nobody has entered figures for. Contracts and the Payroll Simulator draw future seasons against it; a year with real figures entered always wins."
           control={
             <div className="flex items-center gap-2">
-              <input
-                type="number"
+              {/* Same fix as the pick window above, keeping decimals. */}
+              <NumberField
                 min={0}
-                max={25}
-                step={0.5}
                 value={form.capGrowthPct}
                 disabled={!canEdit}
-                onChange={(e) =>
+                parser={(raw) => {
+                  const parsed = Number.parseFloat(
+                    raw.replace(/[^0-9.]/g, ""),
+                  );
+                  return Number.isFinite(parsed) ? parsed : 0;
+                }}
+                onChange={(value) =>
                   setForm((f) =>
                     f
                       ? {
                           ...f,
-                          capGrowthPct: Math.min(
-                            25,
-                            Math.max(0, Number(e.target.value) || 0),
-                          ),
+                          capGrowthPct: Math.min(25, Math.max(0, value)),
                         }
                       : f,
                   )

@@ -26,7 +26,9 @@ export type NewsItemType =
   | "claim"
   | "offerSheet"
   | "draftPick"
-  | "veto";
+  | "veto"
+  /** V5 — a Repeat Taxpayer pill changed after the import deadline. */
+  | "taxHistory";
 
 /** Reserved: every post is standard until tiers like Blockbuster arrive. */
 export type NewsItemTier = "standard" | "blockbuster";

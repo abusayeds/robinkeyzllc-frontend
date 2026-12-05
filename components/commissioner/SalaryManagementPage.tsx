@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FiChevronDown, FiChevronRight, FiSearch } from "react-icons/fi";
 import {
   TIER_LABEL,
@@ -8,11 +8,24 @@ import {
   seasonTag,
   useLeagueHardCapsQuery,
   useLeagueSalariesQuery,
+  useSaveTaxHistoryMutation,
   type SalaryCap,
   type SalaryContract,
+  type SalaryOverview,
   type SalaryTeam,
   type TeamHardCap,
 } from "@/lib/store/api/endpoints/salaryApi";
+import { getApiErrorMessage } from "@/lib/store/api";
+import {
+  MiniTaxPills,
+  RepeaterBadge,
+  TaxPillLegend,
+} from "@/components/ui/TaxHistoryPills";
+import TaxHistoryEditor, {
+  cyclePill,
+  standingOf,
+  type DraftPill,
+} from "./TaxHistoryEditor";
 import {
   useRetireTradeExceptionMutation,
   useTradeExceptionsQuery,
@@ -267,17 +280,23 @@ function ContractRow({
 }
 
 function TeamPanel({
+  leagueId,
   team,
   cap,
   hardCap,
   exceptions,
+  taxEditor,
+  canEditTax,
   onEditContract,
   onRetireException,
 }: {
+  leagueId: number;
   team: SalaryTeam;
   cap: SalaryCap;
   hardCap?: TeamHardCap;
   exceptions: TradeExceptionRow[];
+  taxEditor: SalaryOverview["taxHistoryEditor"];
+  canEditTax: boolean;
   onEditContract: ((contract: SalaryContract) => void) | null;
   onRetireException: ((exceptionId: number) => void) | null;
 }) {
@@ -285,12 +304,67 @@ function TeamPanel({
 
   const capped = hardCap?.apron ? hardCap : undefined;
 
-  const hasDetail =
-    team.contracts.length > 0 ||
-    team.deadMoneyRows.length > 0 ||
-    team.capHoldRows.length > 0 ||
-    exceptions.length > 0 ||
-    capped !== undefined;
+  // V5 — the four Tax Day pills as saved, and the commissioner's unsaved
+  // taps. The Repeater badge reads the draft, so the result shows before
+  // saving.
+  const saved: DraftPill[] = useMemo(
+    () =>
+      taxEditor.seasons.map((seasonStartYear) => ({
+        seasonStartYear,
+        status:
+          team.taxHistory?.pills.find(
+            (pill) => pill.seasonStartYear === seasonStartYear,
+          )?.status ?? null,
+      })),
+    [taxEditor.seasons, team.taxHistory],
+  );
+  const [draft, setDraft] = useState<DraftPill[]>(saved);
+  useEffect(() => setDraft(saved), [saved]);
+  const dirty = draft.some(
+    (pill, index) => pill.status !== saved[index]?.status,
+  );
+  const standing = standingOf(draft);
+
+  const [saveHistory, { isLoading: savingHistory }] =
+    useSaveTaxHistoryMutation();
+  const [taxError, setTaxError] = useState<string | null>(null);
+  const [taxNotice, setTaxNotice] = useState<string | null>(null);
+
+  const cycle = (seasonStartYear: number) => {
+    setTaxError(null);
+    setTaxNotice(null);
+    setDraft((pills) =>
+      pills.map((pill) =>
+        pill.seasonStartYear === seasonStartYear
+          ? { ...pill, status: cyclePill(pill.status) }
+          : pill,
+      ),
+    );
+  };
+
+  const saveTax = async () => {
+    setTaxError(null);
+    setTaxNotice(null);
+    try {
+      const result = await saveHistory({
+        leagueId,
+        teamId: team.id,
+        pills: draft.filter(
+          (pill, index) => pill.status !== saved[index]?.status,
+        ),
+      }).unwrap();
+      setTaxNotice(
+        result.loggedAsOverride
+          ? "Saved. The override is in the league activity log."
+          : "Tax history saved.",
+      );
+    } catch (err) {
+      setTaxError(getApiErrorMessage(err, "Could not save the tax history."));
+    }
+  };
+
+  // The tax history editor is always in the panel, so every team opens.
+  const hasDetail = true;
 
   return (
     <div className="overflow-hidden rounded-xl border border-brand-border bg-white shadow-card">
@@ -316,8 +390,12 @@ function TeamPanel({
               style={{ backgroundColor: team.color }}
             />
             <div>
-              <p className="text-sm font-semibold text-brand-dark">
+              <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-brand-dark">
                 {team.name}
+                <RepeaterBadge
+                  isRepeater={standing.isRepeater}
+                  oneSeasonAway={standing.oneSeasonAway}
+                />
               </p>
               <p className="text-[11px] text-brand-muted">
                 {team.abbr} · {team.contractCount} contract
@@ -327,6 +405,7 @@ function TeamPanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
+            <MiniTaxPills pills={draft} />
             <div className="text-right">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
                 Committed
@@ -380,6 +459,23 @@ function TeamPanel({
 
       {open ? (
         <div className="border-t border-brand-border">
+          <TaxHistoryEditor
+            pills={draft}
+            editor={taxEditor}
+            canEdit={canEditTax}
+            dirty={dirty}
+            saving={savingHistory}
+            error={taxError}
+            notice={taxNotice}
+            onCycle={cycle}
+            onCancel={() => {
+              setTaxError(null);
+              setTaxNotice(null);
+              setDraft(saved);
+            }}
+            onSave={() => void saveTax()}
+          />
+
           {capped ? <HardCapNote hardCap={capped} /> : null}
 
           {team.contracts.length > 0 ? (
@@ -421,6 +517,11 @@ function TeamPanel({
                   >
                     <span className="text-brand-dark">
                       {row.name}
+                      {row.kind === "repeaterCharge" ? (
+                        <span className="ml-1.5 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600">
+                          50% of last Tax Day&apos;s amount over the 2nd apron
+                        </span>
+                      ) : null}
                       {row.isStretched ? (
                         <span className="ml-1.5 text-brand-muted">
                           stretched
@@ -566,6 +667,11 @@ export default function SalaryManagementPage() {
             What every team has committed for{" "}
             {data ? seasonLabel(data.seasonStartYear) : "this season"}.
           </p>
+          {data?.taxHistoryEditor ? (
+            <div className="mt-2">
+              <TaxPillLegend seasons={data.taxHistoryEditor.seasons} />
+            </div>
+          ) : null}
         </div>
         <div className="flex items-center gap-2">
           {canEdit ? (
@@ -654,12 +760,16 @@ export default function SalaryManagementPage() {
       ) : null}
 
       <div className="space-y-3">
-        {cap
+        {cap && data
           ? teams.map((team) => (
               <TeamPanel
                 key={team.id}
+                leagueId={leagueId}
                 team={team}
                 cap={cap}
+                taxEditor={data.taxHistoryEditor}
+                // V5 — the commissioner and the Super Admin edit the pills.
+                canEditTax={canEdit}
                 hardCap={hardCapByTeamId.get(team.id)}
                 exceptions={exceptionsByTeamId.get(team.id) ?? []}
                 onEditContract={canEdit ? setEditing : null}

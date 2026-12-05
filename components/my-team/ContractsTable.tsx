@@ -129,14 +129,14 @@ export default function ContractsTable({
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-brand-border bg-white shadow-card">
-      <table className="w-full min-w-[760px] text-sm">
+      <table className="w-full min-w-[640px] text-xs sm:min-w-[760px] sm:text-sm">
         <thead className="bg-brand-soft/60 text-left text-[11px] font-semibold uppercase tracking-wide text-brand-muted">
           <tr>
-            <th className="sticky left-0 z-10 bg-brand-soft px-4 py-2.5">
+            <th className="sticky left-0 z-10 bg-brand-soft py-2.5 w-[7.5rem] min-w-[7.5rem] max-w-[7.5rem] px-2 shadow-[1px_0_0_#E5EBE8] sm:w-auto sm:min-w-0 sm:max-w-none sm:px-4 sm:shadow-none">
               Player
             </th>
             {seasons.map((year) => (
-              <th key={year} className="px-3 py-2.5 text-right">
+              <th key={year} className="whitespace-nowrap px-2 py-2.5 text-right sm:px-3">
                 {seasonLabel(year)}
               </th>
             ))}
@@ -151,29 +151,30 @@ export default function ContractsTable({
         <tbody className="divide-y divide-brand-border">
           {players.map((player) => (
             <tr key={player.id}>
-              <td className="sticky left-0 z-10 bg-white px-4 py-2.5">
+              <td className="sticky left-0 z-10 bg-white py-2.5 w-[7.5rem] min-w-[7.5rem] max-w-[7.5rem] px-2 shadow-[1px_0_0_#E5EBE8] sm:w-auto sm:min-w-0 sm:max-w-none sm:px-4 sm:shadow-none">
                 <button
                   type="button"
                   onClick={() => onView(player)}
-                  className="text-left"
+                  className="block w-full min-w-0 text-left"
+                  title={player.name}
                 >
-                  <span className="flex items-center gap-1.5 font-medium text-brand-dark hover:underline">
-                    {player.name}
+                  <span className="flex min-w-0 items-center gap-1.5 font-medium text-brand-dark hover:underline">
+                    <span className="truncate">{player.name}</span>
                     {player.slotType === "twoWay" ? (
-                      <span className="inline-flex rounded bg-brand-dark/10 px-1 py-0.5 text-[10px] font-bold text-brand-dark">
+                      <span className="inline-flex shrink-0 rounded bg-brand-dark/10 px-1 py-0.5 text-[10px] font-bold text-brand-dark">
                         TW
                       </span>
                     ) : null}
                     {player.contract?.rfaOnExpiry ? (
                       <span
-                        className="inline-flex rounded bg-brand-soft px-1 py-0.5 text-[10px] font-bold text-brand-muted"
+                        className="inline-flex shrink-0 rounded bg-brand-soft px-1 py-0.5 text-[10px] font-bold text-brand-muted"
                         title="Restricted free agent when this contract expires"
                       >
                         RFA
                       </span>
                     ) : null}
                   </span>
-                  <span className="block text-[11px] text-brand-muted">
+                  <span className="block truncate text-[10px] text-brand-muted sm:text-[11px]">
                     {[player.position, `${player.birdYears} bird`]
                       .filter(Boolean)
                       .join(" · ")}
@@ -183,7 +184,7 @@ export default function ContractsTable({
               {seasons.map((year) => (
                 <td
                   key={year}
-                  className="px-3 py-2.5 text-right text-brand-dark"
+                  className="px-2 py-2.5 text-right text-brand-dark sm:px-3"
                 >
                   <SeasonCell
                     season={player.contract?.seasons.find(
@@ -215,13 +216,13 @@ export default function ContractsTable({
         </tbody>
         <tfoot className="border-t-2 border-brand-border bg-brand-soft/40 text-sm font-semibold">
           <tr>
-            <td className="sticky left-0 z-10 bg-brand-soft px-4 py-2.5 text-brand-muted">
+            <td className="sticky left-0 z-10 bg-brand-soft py-2.5 text-brand-muted w-[7.5rem] min-w-[7.5rem] max-w-[7.5rem] px-2 shadow-[1px_0_0_#E5EBE8] sm:w-auto sm:min-w-0 sm:max-w-none sm:px-4 sm:shadow-none">
               Total
             </td>
             {totals.map((total, index) => (
               <td
                 key={seasons[index]}
-                className="px-3 py-2.5 text-right text-brand-dark"
+                className="px-2 py-2.5 text-right text-brand-dark sm:px-3"
               >
                 {short(total)}
               </td>

@@ -280,9 +280,14 @@ export const adminNav: NavSection[] = [
     title: "TOOLS",
     items: [
       {
+        // V5: the Super Admin is the only one who can *edit* Help & Support,
+        // Privacy, Terms and About Us, yet his menu was the one without them —
+        // it pointed at a placeholder. Same dropdown as every other role now;
+        // the pages themselves switch to edit mode for a super admin.
         label: "Settings",
-        href: "/platform/settings",
+        href: "/settings",
         icon: MdOutlineSettings,
+        children: settingsChildren,
       },
     ],
   },

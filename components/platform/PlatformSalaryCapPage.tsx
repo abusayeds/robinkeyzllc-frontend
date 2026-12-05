@@ -17,7 +17,7 @@ const seasonLabel = (startYear: number) =>
   `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
 
 /**
- * The five figures Rule 2.3 says are entered rather than calculated.
+ * The figures Rule 2.3 says are entered rather than calculated.
  *
  * Everything else in Article 2 is a percentage of the salary cap and is worked
  * out from it, so it is not asked for here.
@@ -35,11 +35,9 @@ const FIELDS: {
   { key: "luxuryTax", label: "Luxury Tax Line", hint: "Article 3 tiers." },
   { key: "firstApron", label: "First Apron", hint: "Rules 4.5 and 5.4." },
   { key: "secondApron", label: "Second Apron", hint: "Rules 4.5 and 5.5." },
-  {
-    key: "averagePlayerSalary",
-    label: "Average Player Salary",
-    hint: "Rule 10.12 reads cap holds against this, so it is entered too.",
-  },
+  // V5: Average Player Salary is no longer entered here. Every league has its
+  // own contracts, so each league works it out for itself — see the
+  // commissioner's Salary Cap Settings page.
 ];
 
 /** A sensible blank year: this season, or the one after the newest entered. */
@@ -53,7 +51,6 @@ const emptyDraft = (): CapYearInput => ({
   luxuryTax: 0,
   firstApron: 0,
   secondApron: 0,
-  averagePlayerSalary: 0,
 });
 
 /**
@@ -84,7 +81,6 @@ export default function PlatformSalaryCapPage() {
       luxuryTax: year.luxuryTax,
       firstApron: year.firstApron,
       secondApron: year.secondApron,
-      averagePlayerSalary: year.averagePlayerSalary,
     });
     setError(null);
   };
@@ -101,7 +97,6 @@ export default function PlatformSalaryCapPage() {
             luxuryTax: newest.luxuryTax,
             firstApron: newest.firstApron,
             secondApron: newest.secondApron,
-            averagePlayerSalary: newest.averagePlayerSalary,
           }
         : emptyDraft(),
     );
@@ -115,9 +110,7 @@ export default function PlatformSalaryCapPage() {
     if (editingYear === null) return;
     setError(null);
 
-    const missing = FIELDS.filter(
-      (field) => field.key !== "averagePlayerSalary" && draft[field.key] <= 0,
-    );
+    const missing = FIELDS.filter((field) => draft[field.key] <= 0);
     if (missing.length > 0) {
       setError(
         `${missing.map((field) => field.label).join(", ")} must be more than zero.`,

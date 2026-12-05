@@ -15,6 +15,7 @@ import { useMyLeaguesQuery } from "@/lib/store/api/endpoints/leagueApi";
 import { getApiErrorMessage } from "@/lib/store/api";
 import { useAppSelector } from "@/lib/store/hooks";
 import StandingsTable from "./StandingsTable";
+import StandingsModal from "@/components/dashboard/StandingsModal";
 import StatTable, { type StatRow } from "./StatTable";
 import PlayoffBracket from "./PlayoffBracket";
 import { byWins } from "./utils";
@@ -148,6 +149,8 @@ export default function StandingsPage() {
   const [pickedWeek, setPickedWeek] = useState<number | null>(null);
   const [dates, setDates] = useState({ from: "", to: "" });
   const [error, setError] = useState<string | null>(null);
+  // V5 — the team whose record the commissioner is editing.
+  const [editing, setEditing] = useState<StandingRow | null>(null);
 
   const { data, isLoading } = useLeagueStandingsQuery(
     { leagueId: leagueId as number },
@@ -499,7 +502,11 @@ export default function StandingsPage() {
               title={group.title}
               meta={`${group.rows.length} teams`}
             >
-              <StandingsTable rows={group.rows} myTeamId={myTeamId} />
+              <StandingsTable
+                rows={group.rows}
+                myTeamId={myTeamId}
+                onEditRecord={canManage ? setEditing : undefined}
+              />
             </SectionCard>
           ))}
         </div>
@@ -507,7 +514,12 @@ export default function StandingsPage() {
 
       {tab === "League" ? (
         <SectionCard title="Combined View" meta={`${combined.length} teams`}>
-          <StandingsTable rows={combined} showConf myTeamId={myTeamId} />
+          <StandingsTable
+            rows={combined}
+            showConf
+            myTeamId={myTeamId}
+            onEditRecord={canManage ? setEditing : undefined}
+          />
         </SectionCard>
       ) : null}
 
@@ -541,6 +553,31 @@ export default function StandingsPage() {
 
       {tab === "Playoffs" && playoffs ? (
         <PlayoffBracket playoffs={playoffs} />
+      ) : null}
+
+      {/* V5 — the same record editor an owner opens from his dashboard,
+          opened here by the commissioner for whichever team he picks. */}
+      {canManage && leagueId ? (
+        <StandingsModal
+          open={editing !== null}
+          leagueId={leagueId}
+          leagueName={activeLeague?.name ?? ""}
+          team={editing}
+          rank={
+            editing
+              ? combined.findIndex((row) => row.id === editing.id) + 1 || null
+              : null
+          }
+          conferenceRank={
+            editing
+              ? (editing.conference === "East" ? east : west).findIndex(
+                  (row) => row.id === editing.id,
+                ) + 1 || null
+              : null
+          }
+          onClose={() => setEditing(null)}
+          asCommissioner={editing?.id !== myTeamId}
+        />
       ) : null}
     </div>
   );

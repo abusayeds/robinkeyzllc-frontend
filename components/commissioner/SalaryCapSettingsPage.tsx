@@ -4,6 +4,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LuInfo } from "react-icons/lu";
 import { useAppSelector } from "@/lib/store/hooks";
 import { useCapYearsQuery } from "@/lib/store/api/endpoints/capYearApi";
+import {
+  useLeagueCapQuery,
+  type LeagueAverageSalary,
+} from "@/lib/store/api/endpoints/salaryApi";
 import { canManageLeague } from "@/lib/store/features/activeLeagueSlice";
 import { useSavedFlash } from "@/lib/useSavedFlash";
 import NumberField from "@/components/ui/NumberField";
@@ -71,6 +75,122 @@ function SettingsCard({
   );
 }
 
+function seasonLabel(start: number) {
+  return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
+}
+
+const AVERAGE_STATUS: Record<
+  LeagueAverageSalary["status"],
+  { label: string; tone: string; note: string }
+> = {
+  locked: {
+    label: "Locked",
+    tone: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    note: "Fixed for this season. It is recalculated at the next rollover.",
+  },
+  provisional: {
+    label: "Provisional",
+    tone: "bg-amber-50 text-amber-700 ring-amber-200",
+    note: "Worked out from the league's current salaries. It locks when the league's contracts are imported or the season rolls over.",
+  },
+  projected: {
+    label: "Projected",
+    tone: "bg-sky-50 text-sky-700 ring-sky-200",
+    note: "Grown at 104.5% a season from the last locked figure until this season is rolled over.",
+  },
+};
+
+/**
+ * V5 — the league's own Average Player Salary, read-only.
+ *
+ * Nobody types this number in. It comes from the league's own books, so the
+ * card shows the working (total, divisor, growth) for a commissioner to check
+ * by hand.
+ */
+function AverageSalaryCard({ data }: { data: LeagueAverageSalary }) {
+  const status = AVERAGE_STATUS[data.status];
+  const grew = data.method === "rollover" || data.status === "projected";
+  return (
+    <SettingsCard title="Average Player Salary">
+      <div className="px-5 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wide text-brand-muted">
+              Estimated average · {seasonLabel(data.seasonStartYear)}
+            </p>
+            <p className="mt-1 text-2xl font-bold text-brand-dark">
+              {usd(data.estimatedAverage)}
+            </p>
+          </div>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${status.tone}`}
+          >
+            {status.label}
+          </span>
+        </div>
+        <p className="mt-1 text-xs text-brand-muted">
+          Calculated automatically from this league&apos;s salaries. It cannot
+          be edited.
+        </p>
+
+        <dl className="mt-4 divide-y divide-brand-border rounded-lg border border-brand-border text-sm">
+          {data.totalSalaries !== null ? (
+            <div className="flex items-center justify-between gap-4 px-4 py-2">
+              <dt className="text-brand-muted">
+                {data.fromNbaSalaries
+                  ? "NBA starting salaries (league reference)"
+                  : `Total league salaries${
+                      data.sourceSeasonStartYear !== null
+                        ? ` · ${seasonLabel(data.sourceSeasonStartYear)}`
+                        : ""
+                    }`}
+              </dt>
+              <dd className="font-semibold text-brand-dark">
+                {usd(data.totalSalaries)}
+              </dd>
+            </div>
+          ) : null}
+          <div className="flex items-center justify-between gap-4 px-4 py-2">
+            <dt className="text-brand-muted">
+              Divisor ({data.teamCount} teams × 13.2)
+            </dt>
+            <dd className="font-semibold text-brand-dark">
+              {data.divisor.toLocaleString("en-US", {
+                maximumFractionDigits: 1,
+              })}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 px-4 py-2">
+            <dt className="text-brand-muted">Average player salary</dt>
+            <dd className="font-semibold text-brand-dark">
+              {usd(data.average)}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 px-4 py-2">
+            <dt className="text-brand-muted">
+              {grew
+                ? "Estimated average (× 104.5%)"
+                : "Estimated average (first season, no growth)"}
+            </dt>
+            <dd className="font-semibold text-brand-dark">
+              {usd(data.estimatedAverage)}
+            </dd>
+          </div>
+        </dl>
+
+        <p className="mt-3 flex items-start gap-1.5 text-xs text-brand-muted">
+          <LuInfo className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>
+            {status.note} Counts active contracts and dead money; two-way
+            contracts and cap holds are left out. Rounded to the nearest
+            $1,000.
+          </span>
+        </p>
+      </div>
+    </SettingsCard>
+  );
+}
+
 export default function SalaryCapSettingsPage() {
   const activeLeague = useAppSelector((s) => s.activeLeague.current);
   const leagueId = activeLeague?.id;
@@ -79,6 +199,10 @@ export default function SalaryCapSettingsPage() {
   // The Super Admin's figure for the newest season on the platform. Used
   // only to seed a league that has entered nothing of its own.
   const { data: capYears = [] } = useCapYearsQuery();
+  const { data: leagueCap } = useLeagueCapQuery(
+    { leagueId: leagueId as number },
+    { skip: !leagueId },
+  );
   const defaultCap = useMemo(
     () =>
       [...capYears].sort(
@@ -298,6 +422,10 @@ export default function SalaryCapSettingsPage() {
           {numInput("minPlayerSalary")}
         </div>
       </SettingsCard>
+
+      {leagueCap?.averageSalary ? (
+        <AverageSalaryCard data={leagueCap.averageSalary} />
+      ) : null}
 
       <SettingsCard title="Hard Cap">
         <div className="flex items-center justify-between gap-6 px-5 py-4">

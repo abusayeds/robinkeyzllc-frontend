@@ -105,6 +105,12 @@ export type LeagueSettings = {
   leagueId: number;
   setupMode: LeagueSetupMode;
   setupLocked: boolean;
+  /**
+   * V5 — the commissioner's import deadline (ISO). Until it passes, setup
+   * data such as the Repeat Taxpayer history is edited freely; after it, a
+   * change is an override posted to the league activity log.
+   */
+  importDeadline: string | null;
   freeAgencyStyle: FreeAgencyStyle;
   trading: TradingRules;
   salaryCap: number;
@@ -123,6 +129,7 @@ export type LeagueSettings = {
 export type LeagueSettingsPatch = Partial<
   TradingRules & {
     setupMode: LeagueSetupMode;
+    importDeadline: string | null;
     freeAgencyStyle: FreeAgencyStyle;
     salaryCap: number;
     capGrowthPct: number;

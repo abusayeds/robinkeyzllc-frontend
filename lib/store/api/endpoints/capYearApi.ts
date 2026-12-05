@@ -15,16 +15,20 @@ export type CapYear = {
   luxuryTax: number;
   firstApron: number;
   secondApron: number;
-  averagePlayerSalary: number;
 };
 
-/** Rule 2.3 — the five figures entered for one league year. */
+/**
+ * Rule 2.3 — the four figures entered for one league year.
+ *
+ * V5 took Average Player Salary off this form: every league now works out its
+ * own from its own salaries, and the commissioner sees it read-only on the
+ * league's Salary Cap Settings page.
+ */
 export type CapYearInput = {
   salaryCap: number;
   luxuryTax: number;
   firstApron: number;
   secondApron: number;
-  averagePlayerSalary: number;
 };
 
 export const capYearApi = baseApi.injectEndpoints({

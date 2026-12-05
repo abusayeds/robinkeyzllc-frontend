@@ -13,7 +13,9 @@ import {
   UPLOAD_ACCEPT_IMAGE,
   getApiErrorMessage,
   useChangePasswordMutation,
+  useGetManagementByTypeQuery,
   useLeagueContentQuery,
+  useSaveManagementMutation,
   useSaveLeagueContentMutation,
   useUpdateMyProfileMutation,
   useUploadFileMutation,
@@ -544,7 +546,7 @@ function ContentTab({ type }: { type: LeagueContentType }) {
             Nothing written yet
           </p>
           <p className="mt-1 text-xs text-brand-muted">
-            The commissioner has not added {label} for this league.
+            {label} has not been written yet.
           </p>
         </div>
       )}
@@ -552,9 +554,130 @@ function ContentTab({ type }: { type: LeagueContentType }) {
   );
 }
 
+/**
+ * V5 — the Super Admin's own editor for the four pages.
+ *
+ * Outside a league there is no league page to write, so what he writes here
+ * is the AVORA default: the text every league shows until its own version
+ * exists. Standing inside a league from the platform, he gets that league's
+ * page instead, through `ContentTab`.
+ */
+function PlatformContentTab({ type }: { type: LeagueContentType }) {
+  const { data: page, isLoading, isError, error: loadError } =
+    useGetManagementByTypeQuery(type);
+  const [savePage, { isLoading: saving }] = useSaveManagementMutation();
+
+  const saved = page?.description ?? "";
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    setDraft(saved);
+    setError(null);
+    setDone(false);
+  }, [saved, type]);
+
+  if (isLoading) {
+    return (
+      <p className="py-20 text-center text-sm text-brand-muted">Loading…</p>
+    );
+  }
+
+  if (isError) {
+    return (
+      <p className="py-20 text-center text-sm font-medium text-red-600">
+        {getApiErrorMessage(loadError, "Could not load this page.")}
+      </p>
+    );
+  }
+
+  const label = LEAGUE_CONTENT_LABEL[type];
+  const dirty = draft !== saved;
+
+  async function save() {
+    setError(null);
+    setDone(false);
+    if (!draft.trim()) {
+      setError(`Write something before saving ${label}.`);
+      return;
+    }
+    try {
+      await savePage({ type, description: draft.trim() }).unwrap();
+      setDone(true);
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Could not save this page."));
+    }
+  }
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-brand-dark">{label}</h2>
+          <p className="mt-0.5 text-xs text-brand-muted">
+            The AVORA default. Every league shows this until it has its own.
+          </p>
+        </div>
+        <span className="rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand-cta-dark">
+          All leagues
+        </span>
+      </div>
+
+      <textarea
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        rows={16}
+        maxLength={20000}
+        placeholder={`Write the ${label} content shown across AVORA. Basic HTML is accepted.`}
+        className="mt-4 w-full rounded-lg border border-brand-border bg-white px-3.5 py-3 font-mono text-xs leading-relaxed text-brand-dark outline-none transition focus:border-brand-cta focus:ring-2 focus:ring-brand-cta/20"
+      />
+      <div className="mt-1 flex items-center justify-between">
+        <p className="text-[11px] text-brand-muted">
+          {draft.length.toLocaleString()} / 20,000 characters
+        </p>
+        {page?.updatedAt ? (
+          <p className="text-[11px] text-brand-muted">
+            Last saved {new Date(page.updatedAt).toLocaleDateString()}
+          </p>
+        ) : null}
+      </div>
+
+      {error ? <Message text={error} tone="bad" /> : null}
+      {done ? <Message text={`${label} saved.`} tone="ok" /> : null}
+
+      <div className="mt-4 flex justify-end gap-3">
+        {dirty ? (
+          <button
+            type="button"
+            onClick={() => setDraft(saved)}
+            className="rounded-lg border border-brand-border px-4 py-2 text-sm font-medium text-brand-muted transition hover:bg-brand-soft"
+          >
+            Discard
+          </button>
+        ) : null}
+        <button
+          type="button"
+          disabled={!dirty || saving}
+          onClick={save}
+          className={primaryBtn}
+        >
+          {saving ? "Saving…" : "Save Changes"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // Which tab is open comes from the route, because the sidebar dropdown is
 // what navigates between them.
 export default function SettingsPage({ tab }: { tab: SettingsTab }) {
+  const isSuperAdmin =
+    useAppSelector((s) => s.auth.user?.role) === "superAdmin";
+  const adminViewingLeague = useAppSelector(
+    (s) => s.platform.adminViewingLeague,
+  );
+
   if (tab === "profile") {
     return (
       <div className="grid gap-4 pb-12 xl:grid-cols-2">
@@ -567,7 +690,11 @@ export default function SettingsPage({ tab }: { tab: SettingsTab }) {
   return (
     <div className="pb-12">
       <div className="rounded-xl border border-brand-border bg-white p-6 shadow-card">
-        <ContentTab type={tab} />
+        {isSuperAdmin && !adminViewingLeague ? (
+          <PlatformContentTab type={tab} />
+        ) : (
+          <ContentTab type={tab} />
+        )}
       </div>
     </div>
   );

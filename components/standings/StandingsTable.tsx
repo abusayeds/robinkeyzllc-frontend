@@ -46,10 +46,17 @@ export default function StandingsTable({
   rows,
   showConf,
   myTeamId,
+  onEditRecord,
 }: {
   rows: StandingRow[];
   showConf?: boolean;
   myTeamId?: number | null;
+  /**
+   * V5 — the commissioner sets any team's record, for an owner who forgets
+   * and a team nobody owns. Left out for everyone else, and then the column
+   * is not drawn at all.
+   */
+  onEditRecord?: (row: StandingRow) => void;
 }) {
   const leader = rows[0];
   return (
@@ -70,6 +77,11 @@ export default function StandingsTable({
             <th className={th}>PF</th>
             <th className={th}>PA</th>
             <th className={th}>Strk</th>
+            {onEditRecord ? (
+              <th className={th}>
+                <span className="sr-only">Edit record</span>
+              </th>
+            ) : null}
           </tr>
         </thead>
         <tbody className="divide-y divide-brand-border">
@@ -115,6 +127,17 @@ export default function StandingsTable({
               <td className={`${td} text-center`}>
                 <StreakBadge streak={row.streak} />
               </td>
+              {onEditRecord ? (
+                <td className={`${td} text-right`}>
+                  <button
+                    type="button"
+                    onClick={() => onEditRecord(row)}
+                    className="whitespace-nowrap rounded-lg border border-brand-border px-2.5 py-1 text-xs font-semibold text-brand-muted transition hover:bg-brand-soft hover:text-brand-dark"
+                  >
+                    Edit
+                  </button>
+                </td>
+              ) : null}
             </tr>
           ))}
         </tbody>

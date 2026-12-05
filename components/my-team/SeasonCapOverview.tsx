@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { OutlookSeason } from "@/lib/store/api/endpoints/salaryApi";
 import { money } from "@/lib/money";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
 
 const seasonLabel = (startYear: number) =>
   `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
@@ -96,16 +97,44 @@ function SalaryBar({ season }: { season: OutlookSeason }) {
     { key: "dead", value: season.deadMoney, color: "bg-red-600" },
   ].filter((part) => part.value > 0);
 
+  // V5: on a phone the five names collide above the bar, so there each line
+  // takes its own colour and a small key underneath names them. From `sm` up
+  // the bar is drawn exactly as before — names over dark ticks.
   const lines = [
-    { label: "Floor", value: season.salaryFloor, color: "bg-brand-muted" },
-    { label: "Cap", value: season.salaryCap, color: "bg-brand-dark" },
-    { label: "Tax", value: season.luxuryTax, color: "bg-red-500" },
-    { label: "Apron 1", value: season.firstApron, color: "bg-brand-dark" },
-    { label: "Apron 2", value: season.secondApron, color: "bg-brand-dark" },
+    {
+      label: "Floor",
+      value: season.salaryFloor,
+      color: "bg-slate-400 sm:bg-brand-muted",
+      dot: "bg-slate-400",
+    },
+    {
+      label: "Cap",
+      value: season.salaryCap,
+      color: "bg-sky-600 sm:bg-brand-dark",
+      dot: "bg-sky-600",
+    },
+    {
+      label: "Tax",
+      value: season.luxuryTax,
+      color: "bg-amber-500 sm:bg-red-500",
+      dot: "bg-amber-500",
+    },
+    {
+      label: "Apron 1",
+      value: season.firstApron,
+      color: "bg-orange-600 sm:bg-brand-dark",
+      dot: "bg-orange-600",
+    },
+    {
+      label: "Apron 2",
+      value: season.secondApron,
+      color: "bg-red-700 sm:bg-brand-dark",
+      dot: "bg-red-700",
+    },
   ].filter((line) => line.value > 0);
 
   return (
-    <div className="pt-6">
+    <div className="pt-2 sm:pt-6">
       <div className="relative h-4 w-full rounded-full bg-brand-soft">
         <div className="flex h-4 overflow-hidden rounded-full">
           {parts.map((part) => (
@@ -120,13 +149,13 @@ function SalaryBar({ season }: { season: OutlookSeason }) {
         {lines.map((line) => (
           <div
             key={line.label}
-            className="absolute -top-5 flex -translate-x-1/2 flex-col items-center"
+            className="absolute -top-1 flex -translate-x-1/2 flex-col items-center sm:-top-5"
             style={{ left: at(line.value) }}
           >
-            <span className="whitespace-nowrap text-[9px] font-semibold text-brand-muted">
+            <span className="hidden whitespace-nowrap text-[9px] font-semibold text-brand-muted sm:block">
               {line.label}
             </span>
-            <span className={`h-5 w-px ${line.color}`} />
+            <span className={`h-6 w-0.5 sm:h-5 sm:w-px ${line.color}`} />
           </div>
         ))}
       </div>
@@ -135,6 +164,16 @@ function SalaryBar({ season }: { season: OutlookSeason }) {
         <span>$0</span>
         <span>{money(Math.round(scale))}</span>
       </div>
+
+      {/* The key, phone only: the colours stand in for the names above. */}
+      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-brand-muted sm:hidden">
+        {lines.map((line) => (
+          <li key={line.label} className="flex items-center gap-1">
+            <span className={`h-2.5 w-0.5 rounded-full ${line.dot}`} />
+            {line.label}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -293,13 +332,14 @@ export default function SeasonCapOverview({
         })}
       </div>
 
-      <div className="rounded-xl border border-brand-border bg-white p-4 shadow-card">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-muted">
+      <CollapsibleSection
+        storageKey="contracts:team-salary"
+        title={
+          <>
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-muted">
               {seasonLabel(open.seasonStartYear)} · Team Salary
-            </p>
-            <p className="mt-0.5 flex flex-wrap items-baseline gap-2">
+            </span>
+            <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
               <span className="text-2xl font-bold text-brand-dark">
                 {money(open.committed)}
               </span>
@@ -314,10 +354,11 @@ export default function SeasonCapOverview({
                   {standingSentence(open)}
                 </span>
               ) : null}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+            </span>
+          </>
+        }
+        aside={
+          <div className="flex max-w-xl flex-wrap justify-end gap-x-4 gap-y-1 text-[11px]">
             {[
               {
                 label: "Guaranteed",
@@ -353,8 +394,8 @@ export default function SeasonCapOverview({
                 </span>
               ))}
           </div>
-        </div>
-
+        }
+      >
         <SalaryBar season={open} />
 
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
@@ -418,7 +459,7 @@ export default function SeasonCapOverview({
             {capGrowthPct}% cap growth a year.
           </p>
         ) : null}
-      </div>
+      </CollapsibleSection>
     </div>
   );
 }

@@ -1,7 +1,9 @@
 import { baseApi, unwrap } from "../baseApi";
 import type { ApiResponse, ListQuery, ListResult } from "../types";
 
-export type ManagementType = "about" | "terms" | "privacy";
+// V5: "help" joined the other three so the Super Admin can write all four
+// pages under Settings as the AVORA default.
+export type ManagementType = "help" | "about" | "terms" | "privacy";
 
 export type ManagementPage = {
   id: number;

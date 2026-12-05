@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { OutlookSeason } from "@/lib/store/api/endpoints/salaryApi";
 import type { TradeExceptionRow } from "@/lib/store/api/endpoints/tradeApi";
 import { money } from "@/lib/money";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
 
 const seasonLabel = (startYear: number) =>
   `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
@@ -51,16 +52,16 @@ export function SeasonExceptionsCard({ season }: { season: OutlookSeason }) {
   if (season.exceptions.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-brand-border bg-white p-4 shadow-card">
-      <p className="text-sm font-bold text-brand-dark">
-        Exceptions · {seasonLabel(season.seasonStartYear)}
-      </p>
-      <p className="mt-0.5 text-[11px] text-brand-muted">
-        Greyed out means not available at this payroll. Trade exceptions are
-        listed below.
-      </p>
-
-      <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+    <CollapsibleSection
+      storageKey="contracts:exceptions"
+      title={
+        <span className="text-sm font-bold text-brand-dark">
+          Exceptions · {seasonLabel(season.seasonStartYear)}
+        </span>
+      }
+      subtitle="Greyed out means not available at this payroll. Trade exceptions are listed below."
+    >
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
         {season.exceptions.map((one) => (
           <div
             key={one.key}
@@ -84,16 +85,20 @@ export function SeasonExceptionsCard({ season }: { season: OutlookSeason }) {
             >
               {one.amount === null
                 ? "Always"
-                : one.available
+                : one.available || one.blockedBy
                   ? money(one.amount)
                   : "—"}
-              {one.amount !== null && !one.available ? (
+              {one.amount !== null && !one.available && !one.blockedBy ? (
                 <span className="ml-1 text-[11px] font-normal text-brand-muted">
                   of {money(one.amount)}
                 </span>
               ) : null}
             </p>
-            <p className="mt-0.5 text-[10px] text-brand-muted">
+            <p
+              className={`mt-0.5 text-[10px] ${
+                one.blockedBy ? "text-red-500" : "text-brand-muted"
+              }`}
+            >
               {one.why ??
                 (one.amount === null
                   ? "Minimum contracts"
@@ -102,7 +107,7 @@ export function SeasonExceptionsCard({ season }: { season: OutlookSeason }) {
           </div>
         ))}
       </div>
-    </div>
+    </CollapsibleSection>
   );
 }
 
@@ -180,9 +185,16 @@ export function RosterAndDeadMoneyStrip({
 export function TradeExceptionsCard({
   exceptions,
   canTrade,
+  blockedReason = null,
 }: {
   exceptions: TradeExceptionRow[];
   canTrade: boolean;
+  /**
+   * V5 — why this team cannot use its exceptions right now, e.g. a Repeat
+   * Taxpayer over the tax line. Shown on every row, and "Use in trade" is
+   * drawn disabled rather than hidden so the owner sees what is out of reach.
+   */
+  blockedReason?: string | null;
 }) {
   if (exceptions.length === 0) return null;
 
@@ -192,16 +204,22 @@ export function TradeExceptionsCard({
   );
 
   return (
-    <div className="rounded-xl border border-brand-border bg-white shadow-card">
-      <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
-        <div>
-          <p className="text-sm font-bold text-brand-dark">Trade exceptions</p>
-          <p className="mt-0.5 max-w-xl text-[11px] text-brand-muted">
-            Take in a player without sending salary back. Each one can be used
-            across several trades until it runs out or expires, but two cannot
-            be combined to absorb one player.
-          </p>
-        </div>
+    <CollapsibleSection
+      storageKey="contracts:trade-exceptions"
+      bodyClassName=""
+      title={
+        <span className="text-sm font-bold text-brand-dark">
+          Trade exceptions
+        </span>
+      }
+      subtitle={
+        <span className="block max-w-xl">
+          Take in a player without sending salary back. Each one can be used
+          across several trades until it runs out or expires, but two cannot be
+          combined to absorb one player.
+        </span>
+      }
+      aside={
         <div className="flex gap-6 text-right">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-muted">
@@ -220,8 +238,8 @@ export function TradeExceptionsCard({
             </p>
           </div>
         </div>
-      </div>
-
+      }
+    >
       <div className="overflow-x-auto border-t border-brand-border">
         <table className="w-full min-w-[46rem] text-sm">
           <thead className="text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-muted">
@@ -286,14 +304,28 @@ export function TradeExceptionsCard({
                     </span>
                   </td>
                   <td className="px-4 py-2.5 text-right">
-                    {canTrade ? (
-                      <Link
-                        href="/my-team/trade-center"
-                        className="inline-flex whitespace-nowrap rounded-lg border border-brand-border px-3 py-1.5 text-xs font-semibold text-brand-dark transition hover:bg-brand-soft"
-                      >
-                        Use in trade
-                      </Link>
-                    ) : null}
+                    <div className="flex items-center justify-end gap-3">
+                      {blockedReason ? (
+                        <span className="text-[11px] text-red-500">
+                          {blockedReason}
+                        </span>
+                      ) : null}
+                      {canTrade && blockedReason ? (
+                        <span
+                          aria-disabled
+                          className="inline-flex cursor-not-allowed whitespace-nowrap rounded-lg border border-brand-border px-3 py-1.5 text-xs font-semibold text-brand-muted"
+                        >
+                          Use in trade
+                        </span>
+                      ) : canTrade ? (
+                        <Link
+                          href="/my-team/trade-center"
+                          className="inline-flex whitespace-nowrap rounded-lg border border-brand-border px-3 py-1.5 text-xs font-semibold text-brand-dark transition hover:bg-brand-soft"
+                        >
+                          Use in trade
+                        </Link>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               );
@@ -301,6 +333,6 @@ export function TradeExceptionsCard({
           </tbody>
         </table>
       </div>
-    </div>
+    </CollapsibleSection>
   );
 }

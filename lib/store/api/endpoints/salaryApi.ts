@@ -81,11 +81,50 @@ export type SalaryContract = {
 
 export type DeadMoneyRow = {
   id: number;
-  playerId: number;
+  /** Null for the Second-Apron repeater charge, which belongs to no player. */
+  playerId: number | null;
   name: string;
   amount: number;
   isStretched: boolean;
+  /** V5 — waiver dead money, or the Second-Apron repeater charge. */
+  kind: "waiver" | "repeaterCharge";
 };
+
+/** V5 — where a team stood on one season's Tax Day (the trade deadline). */
+export type TaxPill = "under" | "overTax" | "overSecondApron";
+
+export const TAX_PILL_LABEL: Record<TaxPill, string> = {
+  under: "Under",
+  overTax: "Over tax",
+  overSecondApron: "Over 2nd apron",
+};
+
+/** The order a tap cycles a pill through on the editor. */
+export const TAX_PILL_CYCLE: TaxPill[] = ["under", "overTax", "overSecondApron"];
+
+export const isOverTaxPill = (pill: TaxPill | null) =>
+  pill === "overTax" || pill === "overSecondApron";
+
+export type TaxHistoryPill = {
+  seasonStartYear: number;
+  /** Null when nothing is recorded for that season (a startup league). */
+  status: TaxPill | null;
+  source: "taxDay" | "commissioner" | null;
+};
+
+/** A team's previous four Tax Days, oldest first, and what they add up to. */
+export type TeamTaxHistory = {
+  pills: TaxHistoryPill[];
+  overCount: number;
+  /** 3 or more of the last 4 over the tax. Fixed for the league year. */
+  isRepeater: boolean;
+  /** One more season over the tax would make it a Repeat Taxpayer. */
+  oneSeasonAway: boolean;
+};
+
+/** "22-23" from 2022. */
+export const shortSeasonLabel = (start: number) =>
+  `${String(start % 100).padStart(2, "0")}-${String((start + 1) % 100).padStart(2, "0")}`;
 
 export type CapHoldRow = {
   id: number;
@@ -113,6 +152,8 @@ export type SalaryTeam = {
   belowFloor: boolean;
   contractCount: number;
   contracts: SalaryContract[];
+  /** V5 — Repeat Taxpayer history. */
+  taxHistory: TeamTaxHistory | null;
   deadMoneyRows: DeadMoneyRow[];
   capHoldRows: CapHoldRow[];
 };
@@ -142,6 +183,14 @@ export type SalaryCap = {
 export type SalaryOverview = {
   seasonStartYear: number;
   cap: SalaryCap;
+  /** V5 — what the Repeat Taxpayer editor needs for every team. */
+  taxHistoryEditor: {
+    /** The four seasons the pills stand for, oldest first. */
+    seasons: number[];
+    importDeadline: string | null;
+    /** After it, a saved change is an override logged for every owner. */
+    deadlinePassed: boolean;
+  };
   teams: SalaryTeam[];
 };
 
@@ -250,6 +299,38 @@ export const salaryApi = baseApi.injectEndpoints({
         { type: "FreeAgency" as const, id: leagueId },
       ],
     }),
+    /**
+     * V5 — one team's four Repeat Taxpayer pills. The commissioner and the
+     * Super Admin may both save them; after the import deadline the change
+     * is posted to the league activity log.
+     */
+    saveTaxHistory: builder.mutation<
+      TeamTaxHistory & { changed: number; loggedAsOverride: boolean },
+      {
+        leagueId: number;
+        teamId: number;
+        pills: { seasonStartYear: number; status: TaxPill | null }[];
+      }
+    >({
+      query: ({ leagueId, teamId, pills }) => ({
+        url: `/leagues/${leagueId}/tax-history/teams/${teamId}`,
+        method: "PUT",
+        body: { pills },
+      }),
+      transformResponse: (
+        r: ApiResponse<
+          TeamTaxHistory & { changed: number; loggedAsOverride: boolean }
+        >,
+      ) => unwrap(r),
+      // Exceptions and trade checks read the status, and an override posts
+      // to the league news.
+      invalidatesTags: (_result, _error, { leagueId }) => [
+        { type: "Salaries" as const, id: leagueId },
+        { type: "Rosters" as const, id: leagueId },
+        // League news is cached under the trades tag.
+        { type: "Trades" as const, id: leagueId },
+      ],
+    }),
   }),
 });
 
@@ -257,6 +338,7 @@ export const {
   useLeagueSalariesQuery,
   useEditContractMutation,
   useEditPlayerServiceMutation,
+  useSaveTaxHistoryMutation,
 } = salaryApi;
 
 /** Article 4 — the two ceilings a move can buy. */
@@ -308,6 +390,43 @@ export const hardCapApi = baseApi.injectEndpoints({
 
 export const { useLeagueHardCapsQuery } = hardCapApi;
 
+/**
+ * V5 — how a league's Average Player Salary was reached.
+ *
+ * Average = total league salaries ÷ (teams × 13.2), to the nearest $1,000.
+ * The estimate the rules read during a season is that average × 104.5%,
+ * except in a league's first season, which has no prior year to grow from.
+ */
+export type LeagueAverageSalary = {
+  seasonStartYear: number;
+  average: number;
+  estimatedAverage: number;
+  status: "locked" | "provisional" | "projected";
+  method: "firstSeason" | "rollover" | null;
+  sourceSeasonStartYear: number | null;
+  totalSalaries: number | null;
+  teamCount: number;
+  divisor: number;
+  fromNbaSalaries: boolean;
+  lockedAt: string | null;
+};
+
+export type LeagueCap = SalaryCap & { averageSalary: LeagueAverageSalary };
+
+export const leagueCapApi = baseApi.injectEndpoints({
+  endpoints: (builder) => ({
+    leagueCap: builder.query<LeagueCap, { leagueId: number }>({
+      query: ({ leagueId }) => `/leagues/${leagueId}/cap`,
+      transformResponse: (r: ApiResponse<LeagueCap>) => unwrap(r),
+      providesTags: (_result, _error, { leagueId }) => [
+        { type: "Salaries" as const, id: leagueId },
+      ],
+    }),
+  }),
+});
+
+export const { useLeagueCapQuery } = leagueCapApi;
+
 export type OutlookSeason = {
   seasonStartYear: number;
   payroll: number;
@@ -347,6 +466,12 @@ export type OutlookSeason = {
     amount: number | null;
     available: boolean;
     why: string | null;
+    /**
+     * V5 — set when the exception is out of reach because of a status rather
+     * than the payroll, e.g. "repeatTaxpayer". The card then keeps the amount
+     * on screen and colours the reason red.
+     */
+    blockedBy?: "repeatTaxpayer" | null;
   }[];
 };
 
@@ -368,6 +493,17 @@ export type PayrollOutlook = {
    */
   capIsCurrentSeasonOnly: boolean;
   seasons: OutlookSeason[];
+  /** V5 — the owner's read-only Tax History card, for this league year. */
+  taxHistory: TeamTaxHistory & {
+    restrictions: {
+      /** A Repeat Taxpayer over the tax line right now. */
+      active: boolean;
+      /** How far over the tax line, or 0. */
+      overBy: number;
+      items: string[];
+    };
+    tradeExceptionsBlocked: boolean;
+  };
 };
 
 export const payrollApi = baseApi.injectEndpoints({

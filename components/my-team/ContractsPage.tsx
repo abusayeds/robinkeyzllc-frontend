@@ -14,16 +14,12 @@ import { useLeagueSettingsQuery } from "@/lib/store/api/endpoints/leagueSettings
 import { useTradeExceptionsQuery } from "@/lib/store/api/endpoints/tradeApi";
 import ContractsTable from "./ContractsTable";
 import SeasonCapOverview from "./SeasonCapOverview";
+import TaxHistoryCard from "./TaxHistoryCard";
 import {
   RosterAndDeadMoneyStrip,
   SeasonExceptionsCard,
   TradeExceptionsCard,
 } from "./ContractsExtras";
-import {
-  ContractBreakdownCard,
-  FutureOutlookCard,
-  RosterSummaryCard,
-} from "./ContractsSidebar";
 import ExtensionModal from "./ExtensionModal";
 import PlayerDetailModal from "./PlayerDetailModal";
 import { CONTRACTS_SUBNAV } from "./subnav";
@@ -189,6 +185,11 @@ export default function ContractsPage() {
                 capGrowthPct={settings?.capGrowthPct ?? null}
               />
 
+              {/* V5 — between Team Salary and Exceptions. */}
+              {outlook.taxHistory ? (
+                <TaxHistoryCard history={outlook.taxHistory} />
+              ) : null}
+
               <SeasonExceptionsCard
                 season={
                   outlook.seasons.find(
@@ -211,6 +212,11 @@ export default function ContractsPage() {
           <TradeExceptionsCard
             exceptions={tradeExceptions}
             canTrade={isMyTeam}
+            blockedReason={
+              outlook?.taxHistory?.tradeExceptionsBlocked
+                ? "Blocked while over the tax line · Repeat taxpayer"
+                : null
+            }
           />
 
           {data.players.length === 0 ? (
@@ -224,36 +230,18 @@ export default function ContractsPage() {
               </p>
             </div>
           ) : (
-            // The table leads and the three summary cards sit beside it on a
-            // wide screen, stacking under it on a narrow one.
-            <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_300px]">
-              <div className="min-w-0 xl:col-start-1 xl:row-span-3 xl:row-start-1">
-                <ContractsTable
-                  players={data.players}
-                  seasons={seasons}
-                  deadMoneyRows={data.deadMoneyRows}
-                  capHoldRows={data.capHoldRows}
-                  onView={(player) => setDetail(player.playerId)}
-                  onExtend={isMyTeam ? setExtending : undefined}
-                />
-              </div>
-              <div className="xl:col-start-2 xl:row-start-1">
-                <ContractBreakdownCard
-                  players={data.players}
-                  deadCap={data.cap.deadMoney}
-                  seasonStartYear={seasons[0] ?? 0}
-                />
-              </div>
-              <div className="xl:col-start-2 xl:row-start-2">
-                <RosterSummaryCard
-                  counts={data.counts}
-                  rosterMax={data.rules?.maxRosterSize ?? 0}
-                  maxTwoWay={data.rules?.maxTwoWay ?? 0}
-                />
-              </div>
-              <div className="xl:col-start-2 xl:row-start-3">
-                <FutureOutlookCard outlook={outlook ?? null} />
-              </div>
+            // V5: the Contract Breakdown, Roster Summary and Future Outlook
+            // cards that sat beside the table were removed at the client's
+            // request — the year cards above already carry those figures.
+            <div className="min-w-0">
+              <ContractsTable
+                players={data.players}
+                seasons={seasons}
+                deadMoneyRows={data.deadMoneyRows}
+                capHoldRows={data.capHoldRows}
+                onView={(player) => setDetail(player.playerId)}
+                onExtend={isMyTeam ? setExtending : undefined}
+              />
             </div>
           )}
 

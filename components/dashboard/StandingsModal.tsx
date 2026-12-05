@@ -7,6 +7,7 @@ import {
   type StandingRow,
 } from "@/lib/store/api/endpoints/standingsApi";
 import { useModalShell } from "@/lib/useModalShell";
+import NumberField from "@/components/ui/NumberField";
 
 const errorText = (error: unknown, fallback: string) => {
   const message = (error as { data?: { message?: string } })?.data?.message;
@@ -38,6 +39,7 @@ export default function StandingsModal({
   rank,
   conferenceRank,
   onClose,
+  asCommissioner = false,
 }: {
   open: boolean;
   leagueId: number;
@@ -46,6 +48,11 @@ export default function StandingsModal({
   rank: number | null;
   conferenceRank: number | null;
   onClose: () => void;
+  /**
+   * V5 — opened from the Standings page by a commissioner for any team, so
+   * the copy says "this team" rather than "your".
+   */
+  asCommissioner?: boolean;
 }) {
   const [wins, setWins] = useState(0);
   const [losses, setLosses] = useState(0);
@@ -94,7 +101,7 @@ export default function StandingsModal({
             id="standings-title"
             className="text-sm font-bold text-brand-dark"
           >
-            Update Your Standings
+            {asCommissioner ? "Update Team Standings" : "Update Your Standings"}
           </h2>
           <button
             type="button"
@@ -120,9 +127,12 @@ export default function StandingsModal({
           </div>
 
           <p className="rounded-lg bg-brand-soft/70 px-3 py-2 text-[11px] leading-relaxed text-brand-muted">
-            Manually enter your current standings from your league&rsquo;s
-            scoring platform (e.g. Fantrax, ESPN, Yahoo). Avora does not track
-            scoring.
+            {asCommissioner
+              ? "As commissioner you can set this team's record for its owner, or for a team with no owner. "
+              : "Manually enter your current standings from your league’s scoring platform (e.g. Fantrax, ESPN, Yahoo). "}
+            {asCommissioner
+              ? "Enter it from the league’s scoring platform (e.g. Fantrax, ESPN, Yahoo). Avora does not track scoring."
+              : "Avora does not track scoring."}
           </p>
 
           <div className="grid grid-cols-3 gap-3">
@@ -130,11 +140,10 @@ export default function StandingsModal({
               <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
                 Wins
               </span>
-              <input
-                type="number"
+              <NumberField
                 min={0}
                 value={wins}
-                onChange={(e) => setWins(Math.max(0, Number(e.target.value)))}
+                onChange={(value) => setWins(Math.max(0, value))}
                 className={fieldClass}
               />
             </label>
@@ -142,11 +151,10 @@ export default function StandingsModal({
               <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
                 Losses
               </span>
-              <input
-                type="number"
+              <NumberField
                 min={0}
                 value={losses}
-                onChange={(e) => setLosses(Math.max(0, Number(e.target.value)))}
+                onChange={(value) => setLosses(Math.max(0, value))}
                 className={fieldClass}
               />
             </label>
@@ -154,11 +162,10 @@ export default function StandingsModal({
               <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
                 Ties (Optional)
               </span>
-              <input
-                type="number"
+              <NumberField
                 min={0}
                 value={ties}
-                onChange={(e) => setTies(Math.max(0, Number(e.target.value)))}
+                onChange={(value) => setTies(Math.max(0, value))}
                 className={fieldClass}
               />
             </label>
@@ -166,7 +173,7 @@ export default function StandingsModal({
 
           <div className="rounded-lg border border-brand-border px-3 py-2.5">
             <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
-              Your Rank (Auto-calculated)
+              {asCommissioner ? "Rank" : "Your Rank"} (Auto-calculated)
             </p>
             <div className="flex items-center justify-between text-center">
               <div className="flex-1">

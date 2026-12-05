@@ -392,7 +392,7 @@ export default function LeagueOfficePage() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-muted">
-                  Average salary
+                  Average player salary
                 </p>
                 <p className="mt-0.5 text-lg font-bold text-brand-dark">
                   {payroll.averagePlayerSalary !== null
@@ -400,8 +400,7 @@ export default function LeagueOfficePage() {
                     : "—"}
                 </p>
                 <p className="text-[11px] text-brand-muted">
-                  {money(payroll.total)} over {payroll.contractedPlayers}{" "}
-                  contract{payroll.contractedPlayers === 1 ? "" : "s"}
+                  League salaries ÷ (teams × 13.2)
                 </p>
               </div>
               <div>
