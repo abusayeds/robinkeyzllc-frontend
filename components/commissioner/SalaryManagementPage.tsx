@@ -8,6 +8,7 @@ import {
   seasonTag,
   useLeagueHardCapsQuery,
   useLeagueSalariesQuery,
+  useRecalculateCapHoldsMutation,
   useSaveTaxHistoryMutation,
   type SalaryCap,
   type SalaryContract,
@@ -35,6 +36,7 @@ import { canManageLeague } from "@/lib/store/features/activeLeagueSlice";
 import { useAppSelector } from "@/lib/store/hooks";
 import CreateTradeExceptionModal from "./CreateTradeExceptionModal";
 import EditContractModal from "./EditContractModal";
+import CapHoldList from "@/components/my-team/CapHoldList";
 
 /**
  * A figure, or a dash.
@@ -539,29 +541,10 @@ function TeamPanel({
 
           {team.capHoldRows.length > 0 ? (
             <div className="border-t border-brand-border px-4 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
-                Cap holds · {money(team.capHolds)}
-              </p>
-              <ul className="mt-1.5 space-y-1">
-                {team.capHoldRows.map((row) => (
-                  <li
-                    key={row.id}
-                    className="flex items-center justify-between text-xs"
-                  >
-                    <span className="text-brand-dark">
-                      {row.name}
-                      {row.isQualifyingOffer ? (
-                        <span className="ml-1.5 text-brand-muted">
-                          qualifying offer
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="text-brand-muted">
-                      {row.amount === 0 ? "to be set" : money(row.amount)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <CapHoldList
+                rows={team.capHoldRows}
+                title={`Cap holds · ${money(team.capHolds)}`}
+              />
             </div>
           ) : null}
 
@@ -604,6 +587,25 @@ export default function SalaryManagementPage() {
   const [creatingException, setCreatingException] = useState(false);
 
   const [retire] = useRetireTradeExceptionMutation();
+
+  // V6 — cap holds are worked out by the rules; after correcting a salary or
+  // Bird years a commissioner can have them worked out again.
+  const [recalculateHolds, recalculation] = useRecalculateCapHoldsMutation();
+  const [holdsMessage, setHoldsMessage] = useState<string | null>(null);
+  const onRecalculateHolds = async () => {
+    if (!leagueId) return;
+    setHoldsMessage(null);
+    try {
+      const result = await recalculateHolds({ leagueId }).unwrap();
+      setHoldsMessage(
+        result.updated === 1
+          ? "1 cap hold recalculated."
+          : `${result.updated} cap holds recalculated.`,
+      );
+    } catch (error) {
+      setHoldsMessage(getApiErrorMessage(error));
+    }
+  };
 
   const retireException = (exceptionId: number) => {
     if (!leagueId) return;
@@ -673,7 +675,20 @@ export default function SalaryManagementPage() {
             </div>
           ) : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canEdit ? (
+            <button
+              type="button"
+              onClick={() => void onRecalculateHolds()}
+              disabled={recalculation.isLoading}
+              title="Work every calculated cap hold out again from the cap hold rules"
+              className="rounded-lg border border-brand-border px-3 py-2 text-sm font-semibold text-brand-dark transition hover:bg-brand-soft disabled:opacity-50"
+            >
+              {recalculation.isLoading
+                ? "Recalculating…"
+                : "Recalculate cap holds"}
+            </button>
+          ) : null}
           {canEdit ? (
             <button
               type="button"
@@ -694,6 +709,15 @@ export default function SalaryManagementPage() {
           </div>
         </div>
       </div>
+
+      {holdsMessage ? (
+        <p
+          role="status"
+          className="rounded-lg bg-brand-soft px-4 py-2.5 text-sm text-brand-dark"
+        >
+          {holdsMessage}
+        </p>
+      ) : null}
 
       {cap && !capIsSet ? (
         <div className="rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-700">

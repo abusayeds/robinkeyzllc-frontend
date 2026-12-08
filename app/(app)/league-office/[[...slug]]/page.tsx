@@ -8,6 +8,7 @@ import UserAssignmentPage from "@/components/commissioner/UserAssignmentPage";
 import TeamManagementPage from "@/components/commissioner/TeamManagementPage";
 import RosterManagementPage from "@/components/commissioner/RosterManagementPage";
 import SalaryManagementPage from "@/components/commissioner/SalaryManagementPage";
+import StandingsManagementPage from "@/components/commissioner/StandingsManagementPage";
 import PlayerImportPage from "@/components/commissioner/PlayerImportPage";
 import FreeAgencyManagementPage from "@/components/commissioner/FreeAgencyManagementPage";
 import DraftPicksPage from "@/components/commissioner/DraftPicksPage";
@@ -27,6 +28,7 @@ const PAGES: Record<string, () => ReactElement> = {
   teams: () => <TeamManagementPage />,
   rosters: () => <RosterManagementPage />,
   salaries: () => <SalaryManagementPage />,
+  standings: () => <StandingsManagementPage />,
   "player-import": () => <PlayerImportPage />,
   "free-agency": () => <FreeAgencyManagementPage />,
   "draft-picks": () => <DraftPicksPage />,

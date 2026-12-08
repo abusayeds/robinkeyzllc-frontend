@@ -126,12 +126,35 @@ export type TeamTaxHistory = {
 export const shortSeasonLabel = (start: number) =>
   `${String(start % 100).padStart(2, "0")}-${String((start + 1) % 100).padStart(2, "0")}`;
 
+/** V6 — which cap hold rule produced a hold's amount. */
+export type CapHoldRule =
+  | "declinedOption"
+  | "nonBirdMinimum"
+  | "birdRookieScale"
+  | "bird"
+  | "earlyBird"
+  | "nonBird"
+  | "qualifyingOffer"
+  | "entered"
+  | "unknown";
+
 export type CapHoldRow = {
   id: number;
+  leaguePlayerId?: number;
   playerId: number;
   name: string;
   amount: number;
   isQualifyingOffer: boolean;
+  /** V6 — null on a hold written before the cap hold rules existed. */
+  rule?: CapHoldRule | null;
+  /** One line explaining the amount: "Bird · 190% of $8.0M". */
+  basis?: string | null;
+  previousSalary?: number | null;
+  percent?: number | null;
+  limit?: "minimum" | "maximum" | null;
+  /** A declined rookie option: his own team can't re-sign him above this. */
+  reSignCeiling?: number | null;
+  birdYears?: number;
 };
 
 export type SalaryTeam = {
@@ -144,6 +167,8 @@ export type SalaryTeam = {
   deadMoney: number;
   capHolds: number;
   totalCommitted: number;
+  /** V6 — what the tax and aprons read: everything but the cap holds. */
+  taxSalary?: number;
   /** Null when the league has not set a cap — there is nothing to have room under. */
   capSpace: number | null;
   tier: Tier;
@@ -433,6 +458,8 @@ export type OutlookSeason = {
   deadMoney: number;
   capHolds: number;
   committed: number;
+  /** V6 — committed less cap holds: what the tax and aprons read. */
+  taxSalary?: number;
   /** The cap this season is measured against, or 0 when none is entered. */
   salaryCap: number;
   capSpace: number | null;
@@ -523,3 +550,81 @@ export const payrollApi = baseApi.injectEndpoints({
 });
 
 export const { usePayrollOutlookQuery } = payrollApi;
+
+/** V6 (client notes page 6) — the minimum salary scale at this league's cap. */
+export type MinimumScale = {
+  seasonStartYear: number;
+  salaryCap: number;
+  steps: {
+    yearsOfService: number;
+    /** The last step reads "10+". */
+    isOrMore: boolean;
+    percentOfCap: number;
+    amount: number;
+  }[];
+  maximums: { years: string; percentOfCap: number; amount: number }[];
+  capHolds: {
+    /** The season just ended's average, locked at rollover. */
+    leagueAverage: number;
+    percents: {
+      fullBirdAtOrAboveAvg: number;
+      fullBirdBelowAvg: number;
+      rookieAtOrAboveAvg: number;
+      rookieBelowAvg: number;
+      earlyBird: number;
+      nonBird: number;
+    };
+  };
+};
+
+export const capHoldApi = baseApi.injectEndpoints({
+  endpoints: (builder) => ({
+    minimumScale: builder.query<MinimumScale, { leagueId: number }>({
+      query: ({ leagueId }) => `/leagues/${leagueId}/cap/minimum-scale`,
+      transformResponse: (r: ApiResponse<MinimumScale>) => unwrap(r),
+      providesTags: (_result, _error, { leagueId }) => [
+        { type: "Salaries" as const, id: leagueId },
+      ],
+    }),
+
+    /** V6 — work every calculated cap hold out again. Commissioners only. */
+    recalculateCapHolds: builder.mutation<
+      { updated: number },
+      { leagueId: number }
+    >({
+      query: ({ leagueId }) => ({
+        url: `/leagues/${leagueId}/cap/holds/recalculate`,
+        method: "POST",
+      }),
+      transformResponse: (r: ApiResponse<{ updated: number }>) => unwrap(r),
+      invalidatesTags: (_result, _error, { leagueId }) => [
+        { type: "Salaries" as const, id: leagueId },
+        { type: "Rosters" as const, id: leagueId },
+      ],
+    }),
+
+    /**
+     * V6 — renounce a free agent's rights: his hold comes off and the team
+     * loses his Bird rights. The Contracts page action menu (V6 Part 3) uses it.
+     */
+    renounceRights: builder.mutation<
+      unknown,
+      { leagueId: number; teamId: number; leaguePlayerId: number }
+    >({
+      query: ({ leagueId, teamId, leaguePlayerId }) => ({
+        url: `/leagues/${leagueId}/rosters/${teamId}/players/${leaguePlayerId}/renounce`,
+        method: "POST",
+      }),
+      invalidatesTags: (_result, _error, { leagueId }) => [
+        { type: "Salaries" as const, id: leagueId },
+        { type: "Rosters" as const, id: leagueId },
+      ],
+    }),
+  }),
+});
+
+export const {
+  useMinimumScaleQuery,
+  useRecalculateCapHoldsMutation,
+  useRenounceRightsMutation,
+} = capHoldApi;

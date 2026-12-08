@@ -70,8 +70,12 @@ export default function TeamsPage() {
       const salary = salaryByTeam.get(team.id);
       const standing = standingByTeam.get(team.id);
       const teamSalary = salary?.totalCommitted ?? 0;
+      // V6 — cap holds count toward cap room only, so the tax and apron
+      // rooms are measured from the books without them.
+      const taxSalary =
+        salary?.taxSalary ?? teamSalary - (salary?.capHolds ?? 0);
       const room = (threshold: number | undefined) =>
-        threshold && threshold > 0 ? threshold - teamSalary : 0;
+        threshold && threshold > 0 ? threshold - taxSalary : 0;
 
       return {
         id: team.id,

@@ -24,7 +24,7 @@ export default function TaxHistoryCard({
 
   return (
     <section className="rounded-xl border border-brand-border bg-white p-5 shadow-card">
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.4fr)] lg:items-center">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.4fr)] xl:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-bold text-brand-dark">Tax history</h2>

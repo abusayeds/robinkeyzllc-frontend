@@ -13,6 +13,7 @@ import { useSavedFlash } from "@/lib/useSavedFlash";
 import NumberField from "@/components/ui/NumberField";
 import SaveBar from "@/components/ui/SaveBar";
 import Toggle from "@/components/ui/Toggle";
+import MinimumScaleCard from "./MinimumScaleCard";
 import {
   CAP_MULTIPLIERS,
   HARD_CAP_LABEL,
@@ -479,6 +480,9 @@ export default function SalaryCapSettingsPage() {
           </div>
         ) : null}
       </SettingsCard>
+
+      {/* V6 — the minimum scale, the maximums and the cap hold rules. */}
+      <MinimumScaleCard leagueId={leagueId} />
 
       {canEdit ? (
         <SaveBar

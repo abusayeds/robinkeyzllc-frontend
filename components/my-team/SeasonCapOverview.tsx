@@ -28,25 +28,33 @@ const against = (room: number | null, line: number) => {
  * nearest it is still under. A season under everything says so plainly
  * rather than listing four amounts nobody is close to.
  */
+/**
+ * V6 — cap holds count toward cap room only. The tax line, the aprons and the
+ * floor are measured from the books without them.
+ */
+const taxSalaryOf = (season: OutlookSeason) =>
+  season.taxSalary ?? season.committed - season.capHolds;
+
 function standingSentence(season: OutlookSeason): string | null {
   if (season.salaryCap <= 0) return null;
 
+  const taxSalary = taxSalaryOf(season);
   const lines = [
-    { label: "the cap", value: season.salaryCap },
-    { label: "the tax line", value: season.luxuryTax },
-    { label: "the 1st apron", value: season.firstApron },
-    { label: "the 2nd apron", value: season.secondApron },
+    { label: "the cap", value: season.salaryCap, salary: season.committed },
+    { label: "the tax line", value: season.luxuryTax, salary: taxSalary },
+    { label: "the 1st apron", value: season.firstApron, salary: taxSalary },
+    { label: "the 2nd apron", value: season.secondApron, salary: taxSalary },
   ].filter((line) => line.value > 0);
 
-  const over = lines.filter((line) => season.committed > line.value).pop();
-  const under = lines.find((line) => season.committed <= line.value);
+  const over = lines.filter((line) => line.salary > line.value).pop();
+  const under = lines.find((line) => line.salary <= line.value);
 
   const parts: string[] = [];
   if (over) {
-    parts.push(`${money(season.committed - over.value)} over ${over.label}`);
+    parts.push(`${money(over.salary - over.value)} over ${over.label}`);
   }
   if (under) {
-    parts.push(`${money(under.value - season.committed)} under ${under.label}`);
+    parts.push(`${money(under.value - under.salary)} under ${under.label}`);
   }
 
   return parts.length > 0 ? parts.join(" · ") : null;
@@ -58,13 +66,14 @@ function standing(season: OutlookSeason): { label: string; tone: string } {
     return { label: "No cap set", tone: "text-brand-muted" };
   if (season.committed === 0)
     return { label: "Open books", tone: "text-brand-muted" };
-  if (season.committed > season.secondApron)
+  const taxSalary = taxSalaryOf(season);
+  if (taxSalary > season.secondApron)
     return { label: "Over 2nd apron", tone: "text-red-600" };
-  if (season.committed > season.firstApron)
+  if (taxSalary > season.firstApron)
     return { label: "Over 1st apron", tone: "text-red-500" };
-  if (season.committed > season.luxuryTax)
+  if (taxSalary > season.luxuryTax)
     return { label: "Taxpayer", tone: "text-red-500" };
-  if (season.committed < season.salaryFloor)
+  if (taxSalary < season.salaryFloor)
     return { label: "Below floor", tone: "text-amber-600" };
   return { label: "Cap room", tone: "text-brand-cta-dark" };
 }
@@ -93,48 +102,50 @@ function SalaryBar({ season }: { season: OutlookSeason }) {
       value: season.notGuaranteed,
       color: "bg-emerald-300",
     },
-    { key: "holds", value: season.capHolds, color: "bg-amber-400" },
     { key: "dead", value: season.deadMoney, color: "bg-red-600" },
+    // V6 — drawn last: holds count toward cap room only, so everything before
+    // them is what the tax and apron lines measure.
+    { key: "holds", value: season.capHolds, color: "bg-amber-400" },
   ].filter((part) => part.value > 0);
 
-  // V5: on a phone the five names collide above the bar, so there each line
-  // takes its own colour and a small key underneath names them. From `sm` up
+  // V5 (V6: up to xl): on a phone or tablet the five names collide above the bar, so there each line
+  // takes its own colour and a small key underneath names them. From `xl` up
   // the bar is drawn exactly as before — names over dark ticks.
   const lines = [
     {
       label: "Floor",
       value: season.salaryFloor,
-      color: "bg-slate-400 sm:bg-brand-muted",
+      color: "bg-slate-400 xl:bg-brand-muted",
       dot: "bg-slate-400",
     },
     {
       label: "Cap",
       value: season.salaryCap,
-      color: "bg-sky-600 sm:bg-brand-dark",
+      color: "bg-sky-600 xl:bg-brand-dark",
       dot: "bg-sky-600",
     },
     {
       label: "Tax",
       value: season.luxuryTax,
-      color: "bg-amber-500 sm:bg-red-500",
+      color: "bg-amber-500 xl:bg-red-500",
       dot: "bg-amber-500",
     },
     {
       label: "Apron 1",
       value: season.firstApron,
-      color: "bg-orange-600 sm:bg-brand-dark",
+      color: "bg-orange-600 xl:bg-brand-dark",
       dot: "bg-orange-600",
     },
     {
       label: "Apron 2",
       value: season.secondApron,
-      color: "bg-red-700 sm:bg-brand-dark",
+      color: "bg-red-700 xl:bg-brand-dark",
       dot: "bg-red-700",
     },
   ].filter((line) => line.value > 0);
 
   return (
-    <div className="pt-2 sm:pt-6">
+    <div className="pt-2 xl:pt-6">
       <div className="relative h-4 w-full rounded-full bg-brand-soft">
         <div className="flex h-4 overflow-hidden rounded-full">
           {parts.map((part) => (
@@ -149,13 +160,13 @@ function SalaryBar({ season }: { season: OutlookSeason }) {
         {lines.map((line) => (
           <div
             key={line.label}
-            className="absolute -top-1 flex -translate-x-1/2 flex-col items-center sm:-top-5"
+            className="absolute -top-1 flex -translate-x-1/2 flex-col items-center xl:-top-5"
             style={{ left: at(line.value) }}
           >
-            <span className="hidden whitespace-nowrap text-[9px] font-semibold text-brand-muted sm:block">
+            <span className="hidden whitespace-nowrap text-[9px] font-semibold text-brand-muted xl:block">
               {line.label}
             </span>
-            <span className={`h-6 w-0.5 sm:h-5 sm:w-px ${line.color}`} />
+            <span className={`h-6 w-0.5 xl:h-5 xl:w-px ${line.color}`} />
           </div>
         ))}
       </div>
@@ -165,8 +176,8 @@ function SalaryBar({ season }: { season: OutlookSeason }) {
         <span>{money(Math.round(scale))}</span>
       </div>
 
-      {/* The key, phone only: the colours stand in for the names above. */}
-      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-brand-muted sm:hidden">
+      {/* The key, below xl: the colours stand in for the names above. */}
+      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-brand-muted xl:hidden">
         {lines.map((line) => (
           <li key={line.label} className="flex items-center gap-1">
             <span className={`h-2.5 w-0.5 rounded-full ${line.dot}`} />
@@ -358,7 +369,7 @@ export default function SeasonCapOverview({
           </>
         }
         aside={
-          <div className="flex max-w-xl flex-wrap justify-end gap-x-4 gap-y-1 text-[11px]">
+          <div className="flex max-w-xl flex-wrap justify-start gap-x-4 gap-y-1 text-[11px] sm:justify-end">
             {[
               {
                 label: "Guaranteed",
@@ -380,8 +391,14 @@ export default function SeasonCapOverview({
                 value: open.notGuaranteed,
                 dot: "bg-emerald-300",
               },
-              { label: "Cap holds", value: open.capHolds, dot: "bg-amber-400" },
               { label: "Dead cap", value: open.deadMoney, dot: "bg-red-600" },
+              // V6 — in the order the bar draws them, last, and named for
+              // what they count toward.
+              {
+                label: "Cap holds (cap room only)",
+                value: open.capHolds,
+                dot: "bg-amber-400",
+              },
             ]
               .filter((part) => part.value > 0)
               .map((part) => (

@@ -132,11 +132,12 @@ export function RosterAndDeadMoneyStrip({
 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-brand-border bg-white px-4 py-3 shadow-card">
-      <div className="flex items-center gap-2.5">
+      {/* V6 — wraps on a phone instead of breaking "3 / 15" over two lines. */}
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-muted">
           Roster
         </span>
-        <span className="text-sm font-bold text-brand-dark">
+        <span className="whitespace-nowrap text-sm font-bold text-brand-dark">
           {standard} / {maxRosterSize}
         </span>
         <span className="flex gap-0.5" aria-hidden>
@@ -149,7 +150,7 @@ export function RosterAndDeadMoneyStrip({
             />
           ))}
         </span>
-        <span className="text-[11px] text-brand-muted">
+        <span className="whitespace-nowrap text-[11px] text-brand-muted">
           · {twoWay} / {maxTwoWay} two-way ·{" "}
           <span className={open === 0 ? "text-red-500" : "text-brand-cta-dark"}>
             {open} open spot{open === 1 ? "" : "s"}
@@ -173,6 +174,43 @@ export function RosterAndDeadMoneyStrip({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** How much of an exception is left, coloured by how close it is to empty. */
+function RemainingBar({ left, className }: { left: number; className: string }) {
+  return (
+    <span className={`block h-1 rounded-full bg-brand-soft ${className}`}>
+      <span
+        className={`block h-1 rounded-full ${
+          left > 60 ? "bg-emerald-500" : left > 25 ? "bg-amber-500" : "bg-red-500"
+        }`}
+        style={{ width: `${Math.min(100, Math.max(2, left))}%` }}
+      />
+    </span>
+  );
+}
+
+/** Opens the Trade Center, or shows greyed out while the exception is blocked. */
+function UseInTrade({ canTrade, blocked }: { canTrade: boolean; blocked: boolean }) {
+  if (!canTrade) return null;
+  if (blocked) {
+    return (
+      <span
+        aria-disabled
+        className="inline-flex cursor-not-allowed whitespace-nowrap rounded-lg border border-brand-border px-3 py-1.5 text-xs font-semibold text-brand-muted"
+      >
+        Use in trade
+      </span>
+    );
+  }
+  return (
+    <Link
+      href="/my-team/trade-center"
+      className="inline-flex whitespace-nowrap rounded-lg border border-brand-border px-3 py-1.5 text-xs font-semibold text-brand-dark transition hover:bg-brand-soft"
+    >
+      Use in trade
+    </Link>
   );
 }
 
@@ -220,7 +258,7 @@ export function TradeExceptionsCard({
         </span>
       }
       aside={
-        <div className="flex gap-6 text-right">
+        <div className="flex gap-6 text-left sm:text-right">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-muted">
               Active
@@ -240,7 +278,62 @@ export function TradeExceptionsCard({
         </div>
       }
     >
-      <div className="overflow-x-auto border-t border-brand-border">
+      {/* V6 — phones and tablets get one card per exception. The six-column table needed
+          a sideways scroll there, which hid how long each one has left and
+          whether it can be used at all. */}
+      <ul className="divide-y divide-brand-border/60 border-t border-brand-border xl:hidden">
+        {exceptions.map((row) => {
+          const life = remainingLife(row.expiresAt);
+          const spent = row.amount - row.remaining;
+          const left = row.amount > 0 ? (row.remaining / row.amount) * 100 : 0;
+
+          return (
+            <li key={row.id} className="space-y-2 px-4 py-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-medium text-brand-dark">{row.label}</p>
+                  <p className="text-[11px] text-brand-muted">
+                    {spent > 0
+                      ? `Partly used · ${money(spent)} spent`
+                      : "Unused"}
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${life.tone}`}
+                >
+                  {life.label}
+                </span>
+              </div>
+
+              <div>
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="font-bold text-brand-dark">
+                    {money(row.remaining)}
+                    <span className="ml-1 text-[11px] font-normal text-brand-muted">
+                      remaining
+                    </span>
+                  </span>
+                  <span className="text-[11px] text-brand-muted">
+                    of {money(row.amount)}
+                  </span>
+                </div>
+                <RemainingBar left={left} className="mt-1 w-full" />
+              </div>
+
+              <p className="text-[11px] text-brand-muted">
+                Created {dated(row.createdAt)} · Expires {dated(row.expiresAt)}
+              </p>
+
+              {blockedReason ? (
+                <p className="text-[11px] text-red-500">{blockedReason}</p>
+              ) : null}
+              <UseInTrade canTrade={canTrade} blocked={Boolean(blockedReason)} />
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="hidden overflow-x-auto border-t border-brand-border xl:block">
         <table className="w-full min-w-[46rem] text-sm">
           <thead className="text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-muted">
             <tr className="border-b border-brand-border">
@@ -279,18 +372,7 @@ export function TradeExceptionsCard({
                     <p className="font-bold text-brand-dark">
                       {money(row.remaining)}
                     </p>
-                    <span className="mt-1 block h-1 w-40 max-w-full rounded-full bg-brand-soft">
-                      <span
-                        className={`block h-1 rounded-full ${
-                          left > 60
-                            ? "bg-emerald-500"
-                            : left > 25
-                              ? "bg-amber-500"
-                              : "bg-red-500"
-                        }`}
-                        style={{ width: `${Math.max(2, left)}%` }}
-                      />
-                    </span>
+                    <RemainingBar left={left} className="mt-1 w-40 max-w-full" />
                   </td>
                   <td className="px-4 py-2.5 text-brand-muted">
                     {dated(row.createdAt)}
@@ -310,21 +392,10 @@ export function TradeExceptionsCard({
                           {blockedReason}
                         </span>
                       ) : null}
-                      {canTrade && blockedReason ? (
-                        <span
-                          aria-disabled
-                          className="inline-flex cursor-not-allowed whitespace-nowrap rounded-lg border border-brand-border px-3 py-1.5 text-xs font-semibold text-brand-muted"
-                        >
-                          Use in trade
-                        </span>
-                      ) : canTrade ? (
-                        <Link
-                          href="/my-team/trade-center"
-                          className="inline-flex whitespace-nowrap rounded-lg border border-brand-border px-3 py-1.5 text-xs font-semibold text-brand-dark transition hover:bg-brand-soft"
-                        >
-                          Use in trade
-                        </Link>
-                      ) : null}
+                      <UseInTrade
+                        canTrade={canTrade}
+                        blocked={Boolean(blockedReason)}
+                      />
                     </div>
                   </td>
                 </tr>

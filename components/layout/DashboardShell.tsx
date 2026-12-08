@@ -43,7 +43,11 @@ export default function DashboardShell({
             isOwner || isCommissioner ? "pb-24 lg:pb-8" : ""
           }`}
         >
-          {children}
+          {/* Every page in here reads the league and role saved in
+              localStorage, which the server render cannot see, so the page
+              is drawn once the browser has it. Rendering it on the server
+              too was the "Hydration failed" error on every league page. */}
+          {hydrated ? children : null}
         </main>
       </div>
       {isOwner ? <MobileBottomNav /> : null}

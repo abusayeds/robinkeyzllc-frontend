@@ -6,6 +6,8 @@ import type {
   RosterPlayer,
 } from "@/lib/store/api/endpoints/rosterApi";
 import { money } from "@/lib/money";
+import type { CapHoldRow } from "@/lib/store/api/endpoints/salaryApi";
+import CapHoldList from "./CapHoldList";
 
 const short = (value: number) => {
   if (Math.abs(value) >= 1_000_000)
@@ -86,6 +88,25 @@ function SeasonCell({ season }: { season: ContractSeason | undefined }) {
   );
 }
 
+/**
+ * V6 — a rights-held player has no contract this season, only a cap hold.
+ * It is drawn in grey with a CH chip, the rule that set it on hover.
+ */
+function HoldCell({ hold }: { hold: CapHoldRow }) {
+  return (
+    <span
+      className="whitespace-nowrap text-brand-muted"
+      title={hold.basis ?? "Cap hold"}
+      data-testid="cap-hold-cell"
+    >
+      {short(hold.amount)}
+      <span className="ml-1 rounded bg-brand-soft px-1 py-0.5 text-[9px] font-bold text-brand-muted ring-1 ring-brand-border">
+        CH
+      </span>
+    </span>
+  );
+}
+
 export default function ContractsTable({
   players,
   seasons,
@@ -97,11 +118,22 @@ export default function ContractsTable({
   players: RosterPlayer[];
   seasons: number[];
   deadMoneyRows: { id: number; name: string; amount: number }[];
-  capHoldRows: { id: number; name: string; amount: number }[];
+  capHoldRows: CapHoldRow[];
   onView: (player: RosterPlayer) => void;
   /** Left out when looking at somebody else's team. */
   onExtend?: (player: RosterPlayer) => void;
 }) {
+  // The holds belong to this season, the first column.
+  const holdByPlayer = useMemo(
+    () =>
+      new Map(
+        capHoldRows
+          .filter((row) => row.leaguePlayerId !== undefined)
+          .map((row) => [row.leaguePlayerId as number, row]),
+      ),
+    [capHoldRows],
+  );
+
   // Totals are summed from the same rows the table prints, so a column and its
   // footer cannot disagree.
   const totals = useMemo(
@@ -186,11 +218,20 @@ export default function ContractsTable({
                   key={year}
                   className="px-2 py-2.5 text-right text-brand-dark sm:px-3"
                 >
-                  <SeasonCell
-                    season={player.contract?.seasons.find(
+                  {(() => {
+                    const season = player.contract?.seasons.find(
                       (s) => s.seasonStartYear === year,
-                    )}
-                  />
+                    );
+                    const hold =
+                      !season && year === seasons[0]
+                        ? holdByPlayer.get(player.id)
+                        : undefined;
+                    return hold ? (
+                      <HoldCell hold={hold} />
+                    ) : (
+                      <SeasonCell season={season} />
+                    );
+                  })()}
                 </td>
               ))}
               {onExtend ? (
@@ -255,27 +296,7 @@ export default function ContractsTable({
               </ul>
             </div>
           ) : null}
-          {capHoldRows.length > 0 ? (
-            <div>
-              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
-                <span className="h-2 w-2 rounded-full bg-brand-muted" />
-                Cap holds this season
-              </p>
-              <ul className="mt-1.5 space-y-1">
-                {capHoldRows.map((row) => (
-                  <li
-                    key={row.id}
-                    className="flex justify-between text-xs text-brand-muted"
-                  >
-                    <span className="text-brand-dark">{row.name}</span>
-                    <span>
-                      {row.amount === 0 ? "to be set" : money(row.amount)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          <CapHoldList rows={capHoldRows} />
         </div>
       ) : null}
       </div>

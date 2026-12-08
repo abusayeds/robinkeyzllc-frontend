@@ -1,6 +1,7 @@
 import { baseApi, unwrap } from "../baseApi";
 import type { TeamIntelStatus } from "./teamApi";
 import type { ApiResponse } from "../types";
+import type { CapHoldRow } from "./salaryApi";
 
 export type SlotType = "standard" | "twoWay" | "injuredReserve";
 export type LeaguePlayerStatus =
@@ -223,6 +224,8 @@ export type TeamRosterView = {
     deadMoney: number;
     capHolds: number;
     committed: number;
+    /** V6 — committed less cap holds: what the tax and aprons read. */
+    taxSalary?: number;
     capSpace: number | null;
   };
   deadMoneyRows: {
@@ -232,13 +235,7 @@ export type TeamRosterView = {
     amount: number;
     isStretched: boolean;
   }[];
-  capHoldRows: {
-    id: number;
-    playerId: number;
-    name: string;
-    amount: number;
-    isQualifyingOffer: boolean;
-  }[];
+  capHoldRows: CapHoldRow[];
   players: RosterPlayer[];
 };
 

@@ -114,7 +114,7 @@ const REQUIRED_COLUMNS: { name: string; note: string }[] = [
 const OPTIONAL_COLUMNS: { name: string; note: string }[] = [
   {
     name: "contract_type",
-    note: "blank means Standard. Options: Standard, Rookie Scale, Veteran Minimum, Supermax, Two-Way, Non-Guaranteed, Partially Guaranteed",
+    note: "blank means Standard. Options: Standard, Rookie Scale, Veteran Minimum, Supermax, Two-Way, Non-Guaranteed, Partially Guaranteed. On a cap hold row, it is the contract he is coming off: Rookie Scale and Veteran Minimum change his cap hold, and a Two-Way player gets none.",
   },
   {
     name: "signed_via",
@@ -132,7 +132,7 @@ const TAGS: { tag: string; meaning: string; example: string }[] = [
   {
     tag: "CH",
     meaning:
-      "Cap hold: you hold his rights but he isn't signed. Leave out the amount and we'll calculate it.",
+      "Cap hold: you hold his rights but he isn't signed. Leave out the amount and we'll calculate it from his previous salary (the season before on the same row, or his NBA salary on file), his bird years and his contract type. Type an amount to set it yourself.",
     example: "CH or 12000000 CH",
   },
   {
@@ -154,7 +154,7 @@ const TAGS: { tag: string; meaning: string; example: string }[] = [
   },
   {
     tag: "QO",
-    meaning: "Qualifying offer. The player becomes a restricted free agent.",
+    meaning: "Qualifying offer. The player becomes a restricted free agent, and his cap hold is the higher of the formula and this offer.",
     example: "6000000 QO",
   },
 ];

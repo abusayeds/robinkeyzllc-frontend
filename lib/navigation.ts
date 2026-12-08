@@ -197,6 +197,11 @@ export const commissionerNav: NavSection[] = [
         icon: RiExchangeFundsLine,
       },
       {
+        label: "Standings Management",
+        href: "/league-office/standings",
+        icon: TbTrophy,
+      },
+      {
         label: "Player Import",
         href: "/league-office/player-import",
         icon: TbFileImport,
@@ -313,6 +318,8 @@ export const pageSubtitles: Record<string, string> = {
   "/league-office/rosters": "View and manage player rosters for each team.",
   "/league-office/salaries":
     "Review contracts by team and manage Traded Player Exceptions.",
+  "/league-office/standings":
+    "Set the win-loss record for any team in the league.",
   "/league-office/player-import":
     "Import player rosters and salaries via CSV upload.",
   "/league-office/free-agency":
@@ -356,6 +363,7 @@ export const pageTitles: Record<string, string> = {
   "/league-office/teams": "Team Management",
   "/league-office/rosters": "Roster Management",
   "/league-office/salaries": "Salary Management",
+  "/league-office/standings": "Standings Management",
   "/league-office/player-import": "Player Import",
   "/league-office/free-agency": "Free Agency Management",
   "/league-office/draft-picks": "Draft Picks",

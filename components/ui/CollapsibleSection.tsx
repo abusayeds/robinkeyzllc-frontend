@@ -69,7 +69,10 @@ export default function CollapsibleSection({
         "rounded-xl border border-brand-border bg-white shadow-card"
       }
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+      {/* V6 — on a phone the aside drops below the title at full width.
+          Side by side, a wide aside squeezed the title into a column a word
+          or two wide. */}
+      <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-3">
         <button
           type="button"
           onClick={toggle}
@@ -92,7 +95,9 @@ export default function CollapsibleSection({
             ) : null}
           </span>
         </button>
-        {aside ? <div className="shrink-0">{aside}</div> : null}
+        {aside ? (
+          <div className="min-w-0 pl-6 sm:shrink-0 sm:pl-0">{aside}</div>
+        ) : null}
       </div>
 
       {open ? (

@@ -2,8 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 
 /**
- * V2 — the Avora mark fills the circle (not a small logo floating inside).
- * Same cropped icon used elsewhere so the brand is one file.
+ * V6 — the circle shows the logo icon only (no AVORA name), sized with
+ * padding so the whole mark sits inside the circle.
  */
 export default function AccountCreatedView() {
   return (
@@ -18,13 +18,13 @@ export default function AccountCreatedView() {
       />
 
       <div className="relative w-full max-w-sm rounded-2xl border border-white/10 bg-white/5 p-10 text-center backdrop-blur">
-        <div className="relative mx-auto mb-6 h-20 w-20 overflow-hidden rounded-full bg-white">
+        <div className="relative mx-auto mb-6 h-20 w-20 overflow-hidden rounded-full bg-black ring-1 ring-white/15">
           <Image
-            src="/image/logo-cropped.png"
+            src="/image/logo-icon.png"
             alt="AVORA"
             fill
             sizes="80px"
-            className="object-cover"
+            className="object-contain p-4"
             priority
           />
         </div>

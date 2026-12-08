@@ -108,6 +108,9 @@ export default function StartupDraft() {
 
   const cap = salaries?.cap ?? null;
   const payroll = myTeam?.totalCommitted ?? 0;
+  // V6 — cap holds count toward cap room only, never the tax or aprons.
+  const taxPayroll =
+    myTeam?.taxSalary ?? payroll - (myTeam?.capHolds ?? 0);
 
   /**
    * The cap lines, measured against what the team is already committed to.
@@ -121,9 +124,9 @@ export default function StartupDraft() {
   const lines: [string, number][] = cap
     ? [
         ["Cap Space", cap.salaryCap - payroll],
-        ["Luxury Tax", cap.luxuryTax - payroll],
-        ["First Apron", cap.firstApron - payroll],
-        ["Second Apron", cap.secondApron - payroll],
+        ["Luxury Tax", cap.luxuryTax - taxPayroll],
+        ["First Apron", cap.firstApron - taxPayroll],
+        ["Second Apron", cap.secondApron - taxPayroll],
       ]
     : [];
 
