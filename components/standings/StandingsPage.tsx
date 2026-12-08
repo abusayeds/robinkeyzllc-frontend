@@ -14,6 +14,7 @@ import {
 import { useMyLeaguesQuery } from "@/lib/store/api/endpoints/leagueApi";
 import { getApiErrorMessage } from "@/lib/store/api";
 import { useAppSelector } from "@/lib/store/hooks";
+import { canManageLeague } from "@/lib/store/features/activeLeagueSlice";
 import StandingsTable from "./StandingsTable";
 import StandingsModal from "@/components/dashboard/StandingsModal";
 import StatTable, { type StatRow } from "./StatTable";
@@ -349,7 +350,11 @@ export default function StandingsPage() {
     );
   }
 
-  const canManage = role === "commissioner" || role === "admin";
+  // V5 — the league role decides, not which view the user is in: Standings
+  // sits in the owner menu, so a commissioner reading it is in the owner
+  // view and would otherwise never see Edit. The Super Admin manages every
+  // league.
+  const canManage = role === "admin" || canManageLeague(activeLeague);
   const hasSchedule = (data?.weeks.length ?? 0) > 0;
 
   return (
