@@ -28,7 +28,10 @@ export type NewsItemType =
   | "draftPick"
   | "veto"
   /** V5 — a Repeat Taxpayer pill changed after the import deadline. */
-  | "taxHistory";
+  | "taxHistory"
+  /** Dynamic FA §14: an insider leak, and market news (temperature). */
+  | "leak"
+  | "market";
 
 /** Reserved: every post is standard until tiers like Blockbuster arrive. */
 export type NewsItemTier = "standard" | "blockbuster";

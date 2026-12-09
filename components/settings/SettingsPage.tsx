@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import PushNotificationsCard from "@/components/push/PushNotificationsCard";
 import Image from "next/image";
 import { FiFile, FiCamera, FiTrash2 } from "react-icons/fi";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
@@ -683,6 +684,7 @@ export default function SettingsPage({ tab }: { tab: SettingsTab }) {
       <div className="grid gap-4 pb-12 xl:grid-cols-2">
         <ProfileCard />
         <ChangePasswordCard />
+        <PushNotificationsCard />
       </div>
     );
   }

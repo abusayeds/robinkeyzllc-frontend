@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import type { RosterPlayer } from "@/lib/store/api/endpoints/rosterApi";
 import ExtensionModal from "../ExtensionModal";
+import DynamicExtensionModal from "@/components/free-agency/dynamic/DynamicExtensionModal";
+import { useDfaStatusQuery } from "@/lib/store/api/endpoints/dfaApi";
 import WaiveModal from "../WaiveModal";
 import DpeRequestModal from "../DpeRequestModal";
 import type { ActionChoice } from "./ContractActionMenu";
@@ -43,6 +45,8 @@ export default function ContractActionHost({
   onDone: (message: string) => void;
 }) {
   const router = useRouter();
+  // Dynamic Free Agency: extensions go to the player agent.
+  const { data: dfaStatus } = useDfaStatusQuery(leagueId);
   const { action } = choice;
   const detail = action.detail ?? {};
 
@@ -90,7 +94,12 @@ export default function ContractActionHost({
       );
     }
     case "extension":
-      return <ExtensionModal {...base} />;
+      if (!dfaStatus) return null;
+      return dfaStatus.style === "dynamic" ? (
+        <DynamicExtensionModal {...base} />
+      ) : (
+        <ExtensionModal {...base} />
+      );
     case "teamOption":
       return <TeamOptionModal {...base} detail={detail} capRoomFor={capRoomFor} />;
     case "qualifyingOffer":

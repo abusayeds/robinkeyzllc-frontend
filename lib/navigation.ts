@@ -21,6 +21,8 @@ import {
   TbFileImport,
   TbCake,
   TbChecklist,
+  TbListNumbers,
+  TbRobot,
 } from "react-icons/tb";
 import {
   FiUser,
@@ -289,6 +291,17 @@ export const adminNav: NavSection[] = [
         href: "/platform/birthdates",
         icon: TbCake,
       },
+      // Dynamic Free Agency prices every player from these ranks.
+      {
+        label: "Player Rankings",
+        href: "/platform/rankings",
+        icon: TbListNumbers,
+      },
+      {
+        label: "Player Agent",
+        href: "/platform/player-agent",
+        icon: TbRobot,
+      },
       // Where the NBA feed is pulled in: season averages, career stats and
       // the game-log backfill.
       {
@@ -359,6 +372,10 @@ export const pageSubtitles: Record<string, string> = {
     "Load the global contract database Startup Draft reads when a player is picked.",
   "/platform/birthdates":
     "Load player birthdates and years of service from a CSV. The NBA data feed carries neither.",
+  "/platform/rankings":
+    "Import the player rankings Dynamic Free Agency prices every player from.",
+  "/platform/player-agent":
+    "Tune the numbers the free agency player agent runs on, for every league.",
   "/platform/nba-data":
     "Pull season averages, career stats, game lines and injuries from the NBA feed.",
   "/platform/settings": "Manage your admin profile and system configurations.",
@@ -394,6 +411,8 @@ export const pageTitles: Record<string, string> = {
   "/platform/salary-cap": "Salary Cap Settings",
   "/platform/contracts": "Player Contracts",
   "/platform/birthdates": "Player Birthdates & Experience",
+  "/platform/rankings": "Player Rankings",
+  "/platform/player-agent": "Player Agent",
   "/platform/nba-data": "NBA Data Sync",
   "/platform/settings": "Settings",
   "/dashboard": "Dashboard",

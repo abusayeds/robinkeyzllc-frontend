@@ -483,6 +483,24 @@ export default function PlayerImportPage() {
               </p>
             ) : null}
 
+            {preview.previousRecords ? (
+              <div className="mt-3 rounded-lg border border-brand-border px-3 py-2 text-xs">
+                <p className="font-semibold text-brand-dark">
+                  Previous Record ({seasonLabel(preview.previousRecords.seasonStartYear)}): ranks teams for free agency in year one
+                </p>
+                <p className="mt-1 text-brand-muted">
+                  {preview.previousRecords.teams
+                    .map((t) => `${t.team.abbr} ${t.record ?? "—"}`)
+                    .join(" · ")}
+                </p>
+                {preview.previousRecords.missingTeams.length ? (
+                  <p className="mt-1 text-amber-700">
+                    No record for {preview.previousRecords.missingTeams.join(", ")}. Fill it on at least one row per team, or team strength uses rosters only.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               {[
                 {

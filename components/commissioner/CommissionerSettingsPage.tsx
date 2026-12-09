@@ -90,6 +90,8 @@ type Draft = {
   /** V5 — the import deadline as "YYYY-MM-DD", or "" when not set. */
   importDeadline: string;
   freeAgencyStyle: FreeAgencyStyle;
+  moratoriumHours: 48 | 72;
+  faCloses: "playoffsStart" | "tradeDeadline";
   trading: TradingRules;
   /** Article 2 — the rate future league years are projected at. */
   capGrowthPct: number;
@@ -145,6 +147,8 @@ function toDraft(settings: LeagueSettings, name: string, logo: string | null, is
       ? settings.importDeadline.slice(0, 10)
       : "",
     freeAgencyStyle: settings.freeAgencyStyle,
+    moratoriumHours: settings.moratoriumHours ?? 72,
+    faCloses: settings.faCloses ?? "playoffsStart",
     trading: { ...settings.trading },
     capGrowthPct: settings.capGrowthPct,
   };
@@ -361,6 +365,7 @@ export default function CommissionerSettingsPage() {
     isError,
     error: loadError,
   } = useLeagueSettingsQuery(leagueId as number, { skip: !leagueId });
+  const styleSwitch = settings?.freeAgencyStyleSwitch ?? null;
 
   const [updateSettings, { isLoading: savingSettings }] =
     useUpdateLeagueSettingsMutation();
@@ -496,6 +501,12 @@ export default function CommissionerSettingsPage() {
     }
     if (form.freeAgencyStyle !== saved.freeAgencyStyle) {
       settingsPatch.freeAgencyStyle = form.freeAgencyStyle;
+    }
+    if (form.moratoriumHours !== saved.moratoriumHours) {
+      settingsPatch.moratoriumHours = form.moratoriumHours;
+    }
+    if (form.faCloses !== saved.faCloses) {
+      settingsPatch.faCloses = form.faCloses;
     }
     if (form.importDeadline !== saved.importDeadline) {
       // "Editable until Dec 15" includes Dec 15, so the deadline is the end
@@ -848,6 +859,7 @@ export default function CommissionerSettingsPage() {
                   type="button"
                   disabled={!canEdit}
                   onClick={() => set("freeAgencyStyle", style)}
+                  title={styleSwitch && !styleSwitch.canSwitch && style !== saved.freeAgencyStyle ? "Can’t switch now" : undefined}
                   className={`rounded-md px-3 py-1.5 text-xs font-medium transition disabled:opacity-60 ${
                     form.freeAgencyStyle === style
                       ? "bg-brand-dark text-white"
@@ -860,6 +872,67 @@ export default function CommissionerSettingsPage() {
             </div>
           }
         />
+        {styleSwitch ? (
+          <div className="px-1 pb-2 text-xs">
+            {styleSwitch.locked ? (
+              <p className="text-amber-700">
+                Locked from the moratorium until{" "}
+                {new Date(styleSwitch.lockUntil).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" })}.
+              </p>
+            ) : (
+              <p className="text-brand-muted">
+                Can be switched until the moratorium opens on{" "}
+                {new Date(styleSwitch.lockFrom).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" })}
+                ; then it’s locked until{" "}
+                {new Date(styleSwitch.lockUntil).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" })}.
+              </p>
+            )}
+            {styleSwitch.pending.length ? (
+              <div className="mt-1 text-amber-700">
+                Finish these first:
+                <ul className="list-disc pl-5">
+                  {styleSwitch.pending.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {form.freeAgencyStyle === "dynamic" ? (
+          <>
+            <Row
+              label="Moratorium"
+              hint="How long before free agency opens the moratorium starts (offers and counters, no deals)."
+              control={
+                <select
+                  disabled={!canEdit}
+                  value={form.moratoriumHours}
+                  onChange={(e) => set("moratoriumHours", Number(e.target.value) as 48 | 72)}
+                  className="rounded-lg border border-brand-border px-3 py-1.5 text-sm text-brand-dark outline-none focus:border-brand-cta"
+                >
+                  <option value={72}>72 hours</option>
+                  <option value={48}>48 hours</option>
+                </select>
+              }
+            />
+            <Row
+              label="Free agency closes"
+              hint="When the in-season market closes for the year."
+              control={
+                <select
+                  disabled={!canEdit}
+                  value={form.faCloses}
+                  onChange={(e) => set("faCloses", e.target.value as "playoffsStart" | "tradeDeadline")}
+                  className="rounded-lg border border-brand-border px-3 py-1.5 text-sm text-brand-dark outline-none focus:border-brand-cta"
+                >
+                  <option value="playoffsStart">When the fantasy playoffs start</option>
+                  <option value="tradeDeadline">At the trade deadline</option>
+                </select>
+              }
+            />
+          </>
+        ) : null}
       </SettingsCard>
 
       <StandingsEditor leagueId={leagueId} canEdit={canEdit} />

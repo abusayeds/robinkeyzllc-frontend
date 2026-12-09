@@ -455,6 +455,20 @@ export default function TradeDetailsModal({
               )}
             </div>
 
+            {trade.signAndTrade ? (
+              <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.08em]">Sign-and-trade</p>
+                <p>
+                  {trade.signAndTrade.playerName} signs a new contract with his team and is traded:{" "}
+                  {trade.signAndTrade.salaries
+                    .map((s, i) => `Year ${i + 1} $${s.toLocaleString("en-US")}`)
+                    .join(" · ")}
+                  {trade.signAndTrade.playerOption ? " · player option" : ""}
+                  {trade.signAndTrade.teamOption ? " · team option" : ""}
+                </p>
+              </div>
+            ) : null}
+
             <div className="grid gap-4 sm:grid-cols-2">
               {trade.message ? (
                 <div className="rounded-lg border border-brand-border p-3">

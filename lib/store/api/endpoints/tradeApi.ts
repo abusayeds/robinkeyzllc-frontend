@@ -127,6 +127,24 @@ export type Trade = {
   isLegal: boolean;
   teams: TradeTeamImpact[];
   assets: TradeAsset[];
+  /** Dynamic FA §10: set when this trade carries a sign-and-trade. */
+  signAndTrade?: SignAndTradeTerms | null;
+};
+
+export type SignAndTradeTerms = {
+  label: string;
+  offerId: number;
+  status: string;
+  leaguePlayerId: number;
+  playerName: string;
+  signingTeamId: number | null;
+  receivingTeamId: number;
+  contractType: string;
+  salaries: number[];
+  years: number;
+  total: number;
+  playerOption: boolean;
+  teamOption: boolean;
 };
 
 export type TradeExceptionRow = {

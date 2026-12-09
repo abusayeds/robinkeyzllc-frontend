@@ -101,6 +101,11 @@ export const baseApi = createApi({
     "ContractActions",
     // V6 3.2 / Rule 10.13 — the waiver wire and claims.
     "Waivers",
+    "Rankings",
+    "PlayerAgentSettings",
+    // Dynamic Free Agency: the board, offers, accepted deals, signed players.
+    "Dfa",
+    "Push",
   ],
   refetchOnReconnect: true,
   endpoints: () => ({}),

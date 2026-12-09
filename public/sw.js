@@ -1,4 +1,4 @@
-const CACHE_NAME = "avora-cache-v1";
+const CACHE_NAME = "avora-cache-v2";
 const APP_SHELL = [
   "/",
   "/offline.html",
@@ -71,4 +71,50 @@ self.addEventListener("fetch", (event) => {
       )
     );
   }
+});
+
+// Dynamic Free Agency §14: web push. Every free agency event arrives here as
+// { title, body, url, tag } and opens the page it is about when tapped.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: "AVORA", body: event.data ? event.data.text() : "" };
+  }
+  const title = data.title || "AVORA";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: data.tag || undefined,
+      data: { url: data.url || "/notifications" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if (new URL(client.url).origin === self.location.origin && "focus" in client) {
+          client.navigate(url).catch(() => undefined);
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(url);
+    })
+  );
+});
+
+// A browser that rotates the subscription: re-register it with the server.
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    self.clients.matchAll({ type: "window" }).then((list) =>
+      list.forEach((client) => client.postMessage({ type: "avora:push-resubscribe" }))
+    )
+  );
 });

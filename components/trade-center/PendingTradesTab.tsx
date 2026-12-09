@@ -14,6 +14,7 @@ import {
 } from "@/lib/store/api/endpoints/tradeApi";
 import TeamLogo from "@/components/ui/TeamLogo";
 import TradeDetailsModal from "./TradeDetailsModal";
+import TradeConflictPanel from "./TradeConflictPanel";
 
 const money = (value: number) =>
   `$${Math.round(value).toLocaleString("en-US")}`;
@@ -114,6 +115,20 @@ export default function PendingTradesTab({
     }
   };
 
+  // Dynamic FA §11: a trade that would break live free agency offers comes
+  // back 409; the conflict panel lets the owner withdraw them and retry.
+  const [conflict, setConflict] = useState<number | null>(null);
+  const acceptTrade = async (tradeId: number) => {
+    if (!myTeamId) return;
+    setError(null);
+    try {
+      await respond({ leagueId, tradeId, teamId: myTeamId, accept: true }).unwrap();
+    } catch (e) {
+      if ((e as { status?: number })?.status === 409) setConflict(tradeId);
+      else setError(errorText(e, "That trade could not be accepted."));
+    }
+  };
+
   if (!myTeamId) {
     return (
       <p className="text-sm text-brand-muted">
@@ -165,6 +180,11 @@ export default function PendingTradesTab({
                 New Offer
               </span>
             ) : null}
+            {trade.signAndTrade ? (
+              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+                Sign-and-trade
+              </span>
+            ) : null}
             <span
               className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${TRADE_STATUS_TONE[trade.status]}`}
             >
@@ -198,6 +218,19 @@ export default function PendingTradesTab({
           </div>
         </div>
 
+        {trade.signAndTrade ? (
+          <p className="mt-2 rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs text-sky-900">
+            Sign-and-trade: {trade.signAndTrade.playerName} signs{" "}
+            {trade.signAndTrade.years} year
+            {trade.signAndTrade.years === 1 ? "" : "s"}, $
+            {(trade.signAndTrade.total / 1_000_000).toFixed(1)}M total (Year 1 $
+            {((trade.signAndTrade.salaries[0] ?? 0) / 1_000_000).toFixed(1)}M)
+            {trade.signAndTrade.playerOption ? ", player option" : ""}
+            {trade.signAndTrade.teamOption ? ", team option" : ""}. Accepting
+            approves it; the offer then goes to his agent.
+          </p>
+        ) : null}
+
         {trade.message ? (
           <p className="mt-2 text-xs italic text-brand-muted">
             “{trade.message}”
@@ -222,16 +255,7 @@ export default function PendingTradesTab({
               <button
                 type="button"
                 onClick={() =>
-                  void run(
-                    () =>
-                      respond({
-                        leagueId,
-                        tradeId: trade.id,
-                        teamId: myTeamId,
-                        accept: true,
-                      }).unwrap(),
-                    "That trade could not be accepted.",
-                  )
+                  void acceptTrade(trade.id)
                 }
                 disabled={busy}
                 className="rounded-lg bg-brand-cta px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-cta-dark disabled:opacity-50"
@@ -355,16 +379,7 @@ export default function PendingTradesTab({
         onClose={() => setOpenId(null)}
         onAccept={() => {
           if (!detail) return;
-          void run(
-            () =>
-              respond({
-                leagueId,
-                tradeId: detail.id,
-                teamId: myTeamId,
-                accept: true,
-              }).unwrap(),
-            "That trade could not be accepted.",
-          ).then(() => setOpenId(null));
+          void acceptTrade(detail.id).then(() => setOpenId(null));
         }}
         onDecline={() => {
           if (!detail) return;
@@ -387,6 +402,20 @@ export default function PendingTradesTab({
           ).then(() => setOpenId(null));
         }}
       />
+
+      {myTeamId ? (
+        <TradeConflictPanel
+          leagueId={leagueId}
+          teamId={myTeamId}
+          request={conflict ? { tradeId: conflict } : null}
+          onClose={() => setConflict(null)}
+          onResolved={() => {
+            const id = conflict;
+            setConflict(null);
+            if (id) void acceptTrade(id);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

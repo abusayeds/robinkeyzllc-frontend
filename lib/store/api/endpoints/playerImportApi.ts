@@ -67,6 +67,12 @@ export type ImportPreview = {
   uploadedBy: { id: number; name: string } | null;
   rows: ImportRow[];
   ignoredColumns: string[];
+  /** Dynamic FA §17: last season's team records from the Previous Record column. */
+  previousRecords?: {
+    seasonStartYear: number;
+    teams: { team: { id: number; name: string; abbr: string }; record: string | null }[];
+    missingTeams: string[];
+  } | null;
   readyToConfirm: boolean;
   blockingRowCount: number;
 };

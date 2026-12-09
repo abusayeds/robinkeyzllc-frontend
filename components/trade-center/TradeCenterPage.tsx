@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMyLeaguesQuery } from "@/lib/store/api/endpoints/leagueApi";
 import { useLeagueTeamsQuery } from "@/lib/store/api/endpoints/teamApi";
@@ -58,6 +58,10 @@ export default function TradeCenterPage() {
   // "Trade" button lands on a builder that already has the deal started
   // rather than an empty one.
   const params = useSearchParams();
+  // ?tab=pending opens Pending Trades (a sign-and-trade approval links here).
+  useEffect(() => {
+    if (params.get("tab") === "pending") setTab("Pending Trades");
+  }, [params]);
   const fromFinder = useMemo(() => {
     const team = Number(params.get("team"));
     const player = Number(params.get("player"));

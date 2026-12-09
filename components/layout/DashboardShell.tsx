@@ -7,6 +7,7 @@ import Sidebar from "./Sidebar";
 import Header from "./Header";
 import MobileBottomNav from "./MobileBottomNav";
 import MobileBottomNavCommissioner from "./MobileBottomNavCommissioner";
+import IosHomeScreenPrompt from "@/components/push/IosHomeScreenPrompt";
 
 export default function DashboardShell({
   children,
@@ -28,6 +29,7 @@ export default function DashboardShell({
 
   return (
     <div className="flex h-screen overflow-hidden bg-brand-soft">
+      <IosHomeScreenPrompt />
       <Sidebar
         open={navOpen}
         onClose={() => setNavOpen(false)}

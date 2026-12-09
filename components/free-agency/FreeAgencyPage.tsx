@@ -13,6 +13,8 @@ import {
   type OfferInput,
 } from "@/lib/store/api/endpoints/freeAgencyApi";
 import { useMyLeaguesQuery } from "@/lib/store/api/endpoints/leagueApi";
+import { useDfaStatusQuery } from "@/lib/store/api/endpoints/dfaApi";
+import DynamicFreeAgencyPage from "./dynamic/DynamicFreeAgencyPage";
 import { useAppSelector } from "@/lib/store/hooks";
 import PlayerDetailModal from "@/components/my-team/PlayerDetailModal";
 import CapOverview, { CapExceptionStrip } from "./CapOverview";
@@ -49,12 +51,21 @@ export default function FreeAgencyPage() {
     [memberships, leagueId],
   );
 
-  const { data: pool, isLoading } = useFreeAgentPoolQuery(
-    { leagueId: leagueId as number, teamId: myTeamId ?? undefined },
+  // Dynamic Free Agency leagues get their own page; the auction page below
+  // is only for leagues that chose auction-style free agency.
+  const { data: dfaStatus, isLoading: statusLoading } = useDfaStatusQuery(
+    leagueId as number,
     { skip: !leagueId },
   );
+  const isDynamic = dfaStatus?.style === "dynamic";
+  const auction = !!dfaStatus && !isDynamic;
+
+  const { data: pool, isLoading } = useFreeAgentPoolQuery(
+    { leagueId: leagueId as number, teamId: myTeamId ?? undefined },
+    { skip: !leagueId || !auction },
+  );
   const { data: board } = useLeagueOffersQuery(leagueId as number, {
-    skip: !leagueId,
+    skip: !leagueId || !auction,
   });
 
   const [submitOffer, { isLoading: submitting }] = useSubmitOfferMutation();
@@ -148,6 +159,20 @@ export default function FreeAgencyPage() {
       <p className="text-sm text-brand-muted">
         Choose a league to see its free agents.
       </p>
+    );
+  }
+
+  if (statusLoading || !dfaStatus) {
+    return <p className="text-sm text-brand-muted">Loading…</p>;
+  }
+
+  if (isDynamic) {
+    return (
+      <DynamicFreeAgencyPage
+        leagueId={leagueId}
+        myTeamId={myTeamId}
+        status={dfaStatus}
+      />
     );
   }
 

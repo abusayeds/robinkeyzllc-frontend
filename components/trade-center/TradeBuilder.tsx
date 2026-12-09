@@ -16,6 +16,7 @@ import AddAssetModal from "./AddAssetModal";
 import AddTeamModal from "./AddTeamModal";
 import PlayerDetailModal from "@/components/my-team/PlayerDetailModal";
 import ConfirmTradeModal from "./ConfirmTradeModal";
+import TradeConflictPanel from "./TradeConflictPanel";
 import TeamPanel, {
   assetKey,
   type PickedAsset,
@@ -82,6 +83,8 @@ export default function TradeBuilder({
   const [addingTeam, setAddingTeam] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // Dynamic FA §11: the live-offer conflict panel before proposing.
+  const [conflictOpen, setConflictOpen] = useState(false);
   // The player whose card is open, read from a name in the deal.
   const [cardPlayerId, setCardPlayerId] = useState<number | null>(null);
 
@@ -334,6 +337,10 @@ export default function TradeBuilder({
       setConfirming(false);
       onProposed();
     } catch (e) {
+      if ((e as { status?: number })?.status === 409 && myTeamId) {
+        setConflictOpen(true);
+        return;
+      }
       setSubmitError(errorText(e, "That trade could not be proposed."));
     }
   };
@@ -555,6 +562,19 @@ export default function TradeBuilder({
         onClose={() => setConfirming(false)}
         onConfirm={() => void submit()}
       />
+
+      {myTeamId ? (
+        <TradeConflictPanel
+          leagueId={leagueId}
+          teamId={myTeamId}
+          request={conflictOpen ? { assets: request.assets } : null}
+          onClose={() => setConflictOpen(false)}
+          onResolved={() => {
+            setConflictOpen(false);
+            void submit();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

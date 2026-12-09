@@ -208,6 +208,14 @@ export const draftApi = baseApi.injectEndpoints({
       providesTags: ["DraftPicks"],
     }),
 
+    // Dynamic FA §16: re-copy the global contracts into this league, until
+    // the startup draft begins.
+    refreshLeagueContracts: builder.mutation<{ copied: number; refreshedAt: string }, number>({
+      query: (leagueId) => ({ url: `/leagues/${leagueId}/drafts/startup/refresh-contracts`, method: "POST" }),
+      transformResponse: (r: ApiResponse<{ copied: number; refreshedAt: string }>) => unwrap(r),
+      invalidatesTags: ["Draft", "DraftPool"],
+    }),
+
     generateDraftPicks: builder.mutation<
       GeneratePicksResult,
       { leagueId: number; rounds?: number }
@@ -357,4 +365,5 @@ export const {
   useSetDraftOrderMutation,
   useBuildDraftOrderMutation,
   useDraftPoolQuery,
+  useRefreshLeagueContractsMutation,
 } = draftApi;

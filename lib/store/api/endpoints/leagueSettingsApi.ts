@@ -112,6 +112,19 @@ export type LeagueSettings = {
    */
   importDeadline: string | null;
   freeAgencyStyle: FreeAgencyStyle;
+  /** Client answer 6: when the style can change, and what blocks it. */
+  freeAgencyStyleSwitch?: {
+    style: FreeAgencyStyle;
+    canSwitch: boolean;
+    locked: boolean;
+    lockFrom: string;
+    lockUntil: string;
+    pending: string[];
+  };
+  /** Dynamic FA: the moratorium opens 72 (or 48) hours before free agency. */
+  moratoriumHours?: 48 | 72;
+  /** Dynamic FA: free agency closes when the playoffs start, or at the trade deadline. */
+  faCloses?: "playoffsStart" | "tradeDeadline";
   trading: TradingRules;
   salaryCap: number;
   /** Article 2 — the rate future league years are projected at, per cent. */
@@ -140,6 +153,8 @@ export type LeagueSettingsPatch = Partial<
     setupMode: LeagueSetupMode;
     importDeadline: string | null;
     freeAgencyStyle: FreeAgencyStyle;
+    moratoriumHours: 48 | 72;
+    faCloses: "playoffsStart" | "tradeDeadline";
     salaryCap: number;
     capGrowthPct: number;
     minPlayerSalary: number;

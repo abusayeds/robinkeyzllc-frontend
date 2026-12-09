@@ -8,6 +8,7 @@ import {
   useBuildDraftOrderMutation,
   useDraftPoolQuery,
   useDraftQuery,
+  useRefreshLeagueContractsMutation,
   useSetDraftOrderMutation,
   useUpdateDraftMutation,
   type DraftSettings,
@@ -33,6 +34,8 @@ const POOL_LIMIT = 9;
 export default function CommissionerStartupDraft() {
   const activeLeague = useAppSelector((s) => s.activeLeague.current);
   const leagueId = activeLeague?.id;
+  const [refreshContracts, { isLoading: refreshing }] = useRefreshLeagueContractsMutation();
+  const [refreshNote, setRefreshNote] = useState<string | null>(null);
   const canEdit = canManageLeague(activeLeague);
   const hydrated = useHydrated();
 
@@ -556,10 +559,33 @@ export default function CommissionerStartupDraft() {
                     <p className="text-emerald-700">Contract Source</p>
                     <p className="text-sm font-bold text-emerald-900">
                       {data.pool.contractSource === "globalContractDatabase"
-                        ? "Global database"
+                        ? "League copy of global contracts"
                         : "Rookie scale"}
                     </p>
                   </div>
+                </div>
+                {/* §16: the league keeps its own copy of the contracts; until
+                    the draft begins the commissioner can re-copy them. */}
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-emerald-900">
+                  {data.status === "scheduled" ? (
+                    <button
+                      type="button"
+                      disabled={refreshing}
+                      onClick={() =>
+                        void refreshContracts(leagueId as number)
+                          .unwrap()
+                          .then((r) => setRefreshNote(`Contracts refreshed: ${r.copied.toLocaleString()} contract years copied.`))
+                          .catch((e) => setRefreshNote(getApiErrorMessage(e, "Contracts could not be refreshed.")))
+                      }
+                      className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50"
+                    >
+                      Refresh contracts
+                    </button>
+                  ) : (
+                    <span>The draft has begun: this league’s contracts are locked.</span>
+                  )}
+                  <span>Later global updates never change this league’s contracts.</span>
+                  {refreshNote ? <span className="font-semibold">{refreshNote}</span> : null}
                 </div>
               </div>
 

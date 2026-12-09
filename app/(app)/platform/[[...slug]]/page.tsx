@@ -3,6 +3,8 @@ import PlatformOverviewPage from "@/components/platform/PlatformOverviewPage";
 import PlatformUsersPage from "@/components/platform/PlatformUsersPage";
 import PlatformLeaguesPage from "@/components/platform/PlatformLeaguesPage";
 import PlayerBirthdatesPage from "@/components/platform/PlayerBirthdatesPage";
+import PlayerRankingsPage from "@/components/platform/PlayerRankingsPage";
+import PlayerAgentSettingsPage from "@/components/platform/PlayerAgentSettingsPage";
 import PlatformSalaryCapPage from "@/components/platform/PlatformSalaryCapPage";
 import PlatformContractsPage from "@/components/platform/PlatformContractsPage";
 import NbaDataSyncPage from "@/components/platform/NbaDataSyncPage";
@@ -15,6 +17,8 @@ const PAGES: Record<string, () => ReactElement> = {
   users: () => <PlatformUsersPage />,
   leagues: () => <PlatformLeaguesPage />,
   birthdates: () => <PlayerBirthdatesPage />,
+  rankings: () => <PlayerRankingsPage />,
+  "player-agent": () => <PlayerAgentSettingsPage />,
   "salary-cap": () => <PlatformSalaryCapPage />,
   contracts: () => <PlatformContractsPage />,
   "nba-data": () => <NbaDataSyncPage />,

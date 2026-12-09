@@ -15,6 +15,8 @@ import FreeAgentRosterTable from "@/components/commissioner/FreeAgentRosterTable
 import { canManageLeague } from "@/lib/store/features/activeLeagueSlice";
 import { useAppSelector } from "@/lib/store/hooks";
 import { money } from "@/lib/money";
+import { useDfaStatusQuery } from "@/lib/store/api/endpoints/dfaApi";
+import CommissionerDynamicFa from "@/components/free-agency/dynamic/CommissionerDynamicFa";
 
 const errorText = (error: unknown, fallback: string) => {
   const message = (error as { data?: { message?: string } })?.data?.message;
@@ -209,7 +211,7 @@ function OfferCard({
   );
 }
 
-export default function FreeAgencyManagementPage() {
+function AuctionFreeAgencyManagement() {
   const activeLeague = useAppSelector((s) => s.activeLeague.current);
   const leagueId = activeLeague?.id;
   const canEdit = canManageLeague(activeLeague);
@@ -431,4 +433,20 @@ export default function FreeAgencyManagementPage() {
       ) : null}
     </div>
   );
+}
+
+/**
+ * Dynamic Free Agency removes the commissioner's live view of offers (§15);
+ * auction leagues keep the board, Accept and Decline.
+ */
+export default function FreeAgencyManagementPage() {
+  const activeLeague = useAppSelector((s) => s.activeLeague.current);
+  const leagueId = activeLeague?.id;
+  const { data: status } = useDfaStatusQuery(leagueId as number, { skip: !leagueId });
+  if (!leagueId) return null;
+  if (!status) return <p className="text-sm text-brand-muted">Loading…</p>;
+  if (status.style === "dynamic") {
+    return <CommissionerDynamicFa leagueId={leagueId} canEdit={canManageLeague(activeLeague)} />;
+  }
+  return <AuctionFreeAgencyManagement />;
 }
