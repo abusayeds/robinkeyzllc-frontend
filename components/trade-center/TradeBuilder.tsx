@@ -48,6 +48,7 @@ export default function TradeBuilder({
   myTeamId,
   opponentId,
   preloadLeaguePlayerId,
+  offerLeaguePlayerId,
   onProposed,
 }: {
   leagueId: number;
@@ -60,6 +61,8 @@ export default function TradeBuilder({
    * own card so the deal is already started.
    */
   preloadLeaguePlayerId?: number | null;
+  /** V6 3.3 — one of the user's own players, from the Contracts page menu. */
+  offerLeaguePlayerId?: number | null;
   onProposed: () => void;
 }) {
   // On entry the builder holds the user's own team and nothing else: the
@@ -183,6 +186,37 @@ export default function TradeBuilder({
     );
   }, [opponentRoster, preloadLeaguePlayerId, opponentId, myTeamId]);
 
+  const { data: ownRoster } = useTeamRosterQuery(
+    { leagueId, teamId: (myTeamId ?? 0) as number },
+    { skip: !myTeamId || !offerLeaguePlayerId },
+  );
+  const offered = useRef(false);
+  useEffect(() => {
+    if (offered.current || !offerLeaguePlayerId || !myTeamId) return;
+    const player = (ownRoster?.players ?? []).find(
+      (row) => row.id === offerLeaguePlayerId,
+    );
+    if (!player) return;
+    offered.current = true;
+    setPicked((prev) =>
+      prev.some((asset) => asset.leaguePlayerId === player.id)
+        ? prev
+        : [
+            ...prev,
+            {
+              kind: "player",
+              fromTeamId: myTeamId,
+              // Goes to whichever team the user adds; set then.
+              toTeamId: opponentId ?? null,
+              leaguePlayerId: player.id,
+              label: player.name,
+              salary: player.capHit ?? 0,
+              sub: player.position ?? undefined,
+            },
+          ],
+    );
+  }, [ownRoster, offerLeaguePlayerId, myTeamId, opponentId]);
+
   const protect = (asset: PickedAsset, terms: ProtectionTerms) =>
     setPicked((prev) =>
       prev.map((other) =>
@@ -196,6 +230,17 @@ export default function TradeBuilder({
         ? prev
         : [...prev, teamId],
     );
+    // V6 3.3 — a player sent over from the Contracts page waits for a
+    // partner. With two teams there is only one place he can go.
+    if (teamIds.length === 1 && !teamIds.includes(teamId)) {
+      setPicked((prev) =>
+        prev.map((asset) =>
+          asset.toTeamId === null && asset.fromTeamId !== teamId
+            ? { ...asset, toTeamId: teamId }
+            : asset,
+        ),
+      );
+    }
     setAddingTeam(false);
   };
 

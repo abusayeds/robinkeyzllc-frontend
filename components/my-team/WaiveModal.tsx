@@ -8,6 +8,7 @@ import {
   useWaivePreviewQuery,
 } from "@/lib/store/api/endpoints/rosterApi";
 import { money } from "@/lib/money";
+import { ActionImpact, useEscape } from "./contract-actions/ActionDialog";
 
 const seasonLabel = (startYear: number) =>
   `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
@@ -27,6 +28,9 @@ export default function WaiveModal({
   playerName,
   onClose,
   onDone,
+  initialStretch = false,
+  rosterWarning,
+  capRoom,
 }: {
   leagueId: number;
   teamId: number;
@@ -35,8 +39,15 @@ export default function WaiveModal({
   playerName: string;
   onClose: () => void;
   onDone: (message: string) => void;
+  /** V6 3.2 — the menu's Waive / Waive and Stretch choice. */
+  initialStretch?: boolean;
+  /** V6 3.2 — set when waiving him drops the roster below the minimum. */
+  rosterWarning?: string | null;
+  /** V6 3.13 — this season's cap room and his cap hit, for the room gained. */
+  capRoom?: { seasonStartYear: number; before: number | null; capHit: number } | null;
 }) {
-  const [stretch, setStretch] = useState(false);
+  const [stretch, setStretch] = useState(initialStretch);
+  useEscape(onClose, leaguePlayerId !== null);
   const [error, setError] = useState<string | null>(null);
 
   const {
@@ -89,6 +100,7 @@ export default function WaiveModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Waive ${playerName}`}
+      data-testid="waive-modal"
     >
       <div
         className="my-8 w-full max-w-lg rounded-xl bg-white shadow-xl"
@@ -187,6 +199,31 @@ export default function WaiveModal({
                 </div>
               ) : null}
 
+              {capRoom ? (
+                <ActionImpact
+                  capRoom={{
+                    seasonStartYear: capRoom.seasonStartYear,
+                    before: capRoom.before,
+                    change:
+                      capRoom.capHit -
+                      (rows.find(
+                        (row) => row.seasonStartYear === capRoom.seasonStartYear,
+                      )?.amount ?? 0),
+                  }}
+                  rightsLost={["His Bird rights, once he clears waivers"]}
+                />
+              ) : null}
+
+              {rosterWarning ? (
+                <div
+                  className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700"
+                  data-testid="roster-minimum-warning"
+                >
+                  <FiAlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{rosterWarning}</span>
+                </div>
+              ) : null}
+
               <div className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 <FiAlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 {/* Rule 10.13 is not built: there is no waiver priority
@@ -218,7 +255,11 @@ export default function WaiveModal({
             disabled={saving || isLoading || !data}
             className="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-600 disabled:opacity-50"
           >
-            {saving ? "Waiving…" : "Waive player"}
+            {saving
+              ? "Waiving…"
+              : stretch
+                ? "Waive and stretch"
+                : "Waive player"}
           </button>
         </div>
       </div>

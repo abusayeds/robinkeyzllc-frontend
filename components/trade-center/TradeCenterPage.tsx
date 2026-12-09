@@ -61,9 +61,13 @@ export default function TradeCenterPage() {
   const fromFinder = useMemo(() => {
     const team = Number(params.get("team"));
     const player = Number(params.get("player"));
+    // V6 3.3 — the Contracts page's Trade action sends one of the user's own
+    // players, to start a deal with him already in it.
+    const offer = Number(params.get("offer"));
     return {
       teamId: Number.isFinite(team) && team > 0 ? team : null,
       leaguePlayerId: Number.isFinite(player) && player > 0 ? player : null,
+      offerLeaguePlayerId: Number.isFinite(offer) && offer > 0 ? offer : null,
     };
   }, [params]);
 
@@ -129,6 +133,7 @@ export default function TradeCenterPage() {
             preloadLeaguePlayerId={
               opponent === null ? fromFinder.leaguePlayerId : null
             }
+            offerLeaguePlayerId={fromFinder.offerLeaguePlayerId}
             onProposed={() => setTab("Pending Trades")}
           />
         )

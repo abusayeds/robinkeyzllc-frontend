@@ -22,7 +22,7 @@ const CONTRACT_TYPES = [
   { value: "partiallyGuaranteed", label: "Partially Guaranteed" },
 ];
 
-const SIGNED_VIA = [
+export const SIGNED_VIA = [
   { value: "capSpace", label: "Cap Space" },
   { value: "nonTaxpayerMle", label: "Non-Taxpayer MLE" },
   { value: "taxpayerMle", label: "Taxpayer MLE" },

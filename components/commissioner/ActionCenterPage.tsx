@@ -19,6 +19,8 @@ import { useLeagueOverviewQuery } from "@/lib/store/api/endpoints/overviewApi";
 import { canManageLeague } from "@/lib/store/features/activeLeagueSlice";
 import { useAppSelector } from "@/lib/store/hooks";
 import TradeDetail from "./TradeDetail";
+import { DpeRequestCard } from "./DpeRequests";
+import { useDpeRequestsQuery } from "@/lib/store/api/endpoints/dpeApi";
 import { money } from "@/lib/money";
 
 const errorText = (error: unknown, fallback: string) => {
@@ -135,6 +137,13 @@ export default function ActionCenterPage() {
   const { data: overview } = useLeagueOverviewQuery(leagueId as number, {
     skip: !leagueId,
   });
+
+  // V6 Part 4 — Disabled Player Exception requests are decided right here;
+  // once decided they leave this page and stay in Commissioner Settings.
+  const { data: dpe } = useDpeRequestsQuery(leagueId as number, {
+    skip: !leagueId || !canEdit,
+  });
+  const dpePending = dpe?.pending ?? [];
 
   const [approve, { isLoading: approving }] = useApproveTradeMutation();
   const [reject, { isLoading: rejecting }] = useRejectTradeMutation();
@@ -269,6 +278,40 @@ export default function ActionCenterPage() {
                   "That trade could not be rejected.",
                 )
               }
+            />
+          ))
+        )}
+      </section>
+
+      <section className="space-y-3" data-testid="ac-dpe">
+        <h2 className="text-base font-semibold text-brand-dark">
+          Disabled Player Exception requests
+          {dpePending.length > 0 ? (
+            <span className="ml-2 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700">
+              {dpePending.length}
+            </span>
+          ) : null}
+        </h2>
+        {dpePending.length === 0 ? (
+          <div className="rounded-xl border border-brand-border bg-white p-6 text-center shadow-card">
+            <p className="text-sm text-brand-muted">
+              No requests waiting. Decided requests are kept in{" "}
+              <Link
+                href="/league-office/settings#disabled-player-exceptions"
+                className="font-semibold text-brand-cta-dark hover:underline"
+              >
+                Commissioner Settings
+              </Link>
+              .
+            </p>
+          </div>
+        ) : (
+          dpePending.map((request) => (
+            <DpeRequestCard
+              key={request.id}
+              request={request}
+              leagueId={leagueId}
+              canDecide
             />
           ))
         )}

@@ -66,6 +66,10 @@ export type LeagueOverview = {
     pendingOffers: number;
     /** Both teams accepted; this league makes the commissioner sign off. */
     tradesAwaitingApproval: number;
+    /** V6 Part 4 — Disabled Player Exception requests waiting. */
+    pendingDpeRequests?: number;
+    /** V6 — the Action Center badge: trades and exception requests. */
+    actionCenterCount?: number;
     teamsWithoutOwner: number;
     overRoster: {
       id: number;

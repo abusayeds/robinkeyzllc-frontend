@@ -1,0 +1,136 @@
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import type { RosterPlayer } from "@/lib/store/api/endpoints/rosterApi";
+import ExtensionModal from "../ExtensionModal";
+import WaiveModal from "../WaiveModal";
+import DpeRequestModal from "../DpeRequestModal";
+import type { ActionChoice } from "./ContractActionMenu";
+import {
+  ConvertModal,
+  OfferSheetMatchModal,
+  QualifyingOfferModal,
+  RenounceModal,
+  SignDraftPickModal,
+  TeamOptionModal,
+  type CapRoomBySeason,
+} from "./ActionModals";
+
+/**
+ * V6 Part 3 — opens what the owner picked from a row's menu: a dialog, or a
+ * page (Trade Center, Free Agency) with the player already chosen.
+ */
+export default function ContractActionHost({
+  leagueId,
+  teamId,
+  player,
+  choice,
+  seasonStartYear,
+  capRoomFor,
+  roster,
+  onClose,
+  onDone,
+}: {
+  leagueId: number;
+  teamId: number;
+  player: RosterPlayer;
+  choice: ActionChoice;
+  seasonStartYear: number;
+  capRoomFor: CapRoomBySeason;
+  roster: { standard: number; minRosterSize: number };
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const router = useRouter();
+  const { action } = choice;
+  const detail = action.detail ?? {};
+
+  // The two that leave the page.
+  useEffect(() => {
+    if (action.key === "trade") {
+      router.push(`/my-team/trade-center?offer=${player.id}`);
+      onClose();
+    } else if (action.key === "resign") {
+      router.push(`/league/free-agency?player=${player.id}`);
+      onClose();
+    }
+  }, [action.key, player.id, router, onClose]);
+
+  const base = {
+    leagueId,
+    teamId,
+    leaguePlayerId: player.id,
+    playerName: player.name,
+    onClose,
+    onDone,
+  };
+
+  switch (action.key) {
+    case "waive": {
+      const thisSeason = player.contract?.seasons.find(
+        (s) => s.seasonStartYear === seasonStartYear,
+      );
+      const after = roster.standard - (player.slotType === "twoWay" ? 0 : 1);
+      return (
+        <WaiveModal
+          {...base}
+          initialStretch={choice.stretch === true}
+          rosterWarning={
+            player.slotType !== "twoWay" && after < roster.minRosterSize
+              ? `Waiving him leaves ${after} standard players, below the league minimum of ${roster.minRosterSize}. Sign a replacement soon.`
+              : null
+          }
+          capRoom={{
+            seasonStartYear,
+            before: capRoomFor(seasonStartYear),
+            capHit: thisSeason?.capHit ?? 0,
+          }}
+        />
+      );
+    }
+    case "extension":
+      return <ExtensionModal {...base} />;
+    case "teamOption":
+      return <TeamOptionModal {...base} detail={detail} capRoomFor={capRoomFor} />;
+    case "qualifyingOffer":
+      return <QualifyingOfferModal {...base} detail={detail} />;
+    case "convert":
+      return <ConvertModal {...base} />;
+    case "dpe":
+      return (
+        <DpeRequestModal
+          leagueId={leagueId}
+          teamId={teamId}
+          player={{
+            leaguePlayerId: player.id,
+            name: player.name,
+            injury: player.injury
+              ? { status: player.injury.status, description: null }
+              : null,
+          }}
+          onClose={onClose}
+        />
+      );
+    case "renounce":
+      return (
+        <RenounceModal
+          {...base}
+          holdAmount={
+            typeof detail.holdAmount === "number" ? detail.holdAmount : null
+          }
+          seasonStartYear={seasonStartYear}
+          capRoomFor={capRoomFor}
+          isDraftPick={detail.draftPick === true}
+        />
+      );
+    case "offerSheet":
+      return (
+        <OfferSheetMatchModal {...base} offerId={Number(detail.offerId)} />
+      );
+    case "signDraftPick":
+      return <SignDraftPickModal {...base} />;
+    default:
+      return null;
+  }
+}

@@ -23,7 +23,6 @@ export default function RosterTable({
   busy,
   onView,
   onMove,
-  onWaive,
 }: {
   players: RosterPlayer[];
   showIrAction: boolean;
@@ -31,8 +30,6 @@ export default function RosterTable({
   busy: boolean;
   onView: (player: RosterPlayer) => void;
   onMove: (player: RosterPlayer) => void;
-  /** Left out on the Rights Held tab: there is no contract to waive. */
-  onWaive?: (player: RosterPlayer) => void;
 }) {
   if (players.length === 0) {
     return (
@@ -133,16 +130,6 @@ export default function RosterTable({
                       className="rounded-lg border border-brand-border px-3 py-1.5 text-xs font-semibold text-brand-muted transition hover:bg-brand-soft disabled:opacity-50"
                     >
                       {irLabel}
-                    </button>
-                  ) : null}
-                  {onWaive ? (
-                    <button
-                      type="button"
-                      onClick={() => onWaive(player)}
-                      disabled={busy}
-                      className="rounded-lg border border-brand-border px-3 py-1.5 text-xs font-semibold text-brand-muted transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                    >
-                      Waive
                     </button>
                   ) : null}
                 </span>

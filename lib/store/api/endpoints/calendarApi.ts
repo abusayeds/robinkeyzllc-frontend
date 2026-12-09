@@ -55,6 +55,8 @@ export type CalendarEvent = {
   displayLabel: string | null;
   time: string | null;
   isDefault: boolean;
+  // V6 — set on the dates the contract rules read; those can't be deleted.
+  key: string | null;
 };
 
 export type LeagueCalendar = {

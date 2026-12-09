@@ -11,7 +11,6 @@ import {
 import { useAppSelector } from "@/lib/store/hooks";
 import PlayerDetailModal from "./PlayerDetailModal";
 import TeamIntel from "./TeamIntel";
-import WaiveModal from "./WaiveModal";
 import RosterComposition from "./RosterComposition";
 import RosterTable from "./RosterTable";
 import { money } from "@/lib/money";
@@ -85,7 +84,6 @@ export default function MyTeamPage() {
   const [detail, setDetail] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [waiving, setWaiving] = useState<RosterPlayer | null>(null);
 
   const groups = useMemo(() => {
     const all = data?.players ?? [];
@@ -254,9 +252,6 @@ export default function MyTeamPage() {
         busy={moving}
         onView={(player) => setDetail(player.playerId)}
         onMove={(player) => void move(player, tab !== "Injured Reserve")}
-        // Rights Held has no contract to waive: those are draft rights, and
-        // releasing them is Article 11's own step.
-        onWaive={tab === "Rights Held" ? undefined : setWaiving}
       />
 
       {data.deadMoneyRows.length > 0 ? (
@@ -296,17 +291,6 @@ export default function MyTeamPage() {
         onClose={() => setDetail(null)}
       />
 
-      <WaiveModal
-        leagueId={leagueId}
-        teamId={myTeamId}
-        leaguePlayerId={waiving?.id ?? null}
-        playerName={waiving?.name ?? ""}
-        onClose={() => setWaiving(null)}
-        onDone={(message) => {
-          setError(null);
-          setNotice(message);
-        }}
-      />
     </div>
   );
 }

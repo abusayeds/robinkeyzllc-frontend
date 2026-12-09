@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useLeagueTeamsQuery } from "@/lib/store/api/endpoints/teamApi";
 import {
@@ -20,7 +20,11 @@ import {
   SeasonExceptionsCard,
   TradeExceptionsCard,
 } from "./ContractsExtras";
-import ExtensionModal from "./ExtensionModal";
+import { useContractActionsQuery } from "@/lib/store/api/endpoints/contractActionsApi";
+import ContractActionMenu, {
+  type ActionChoice,
+} from "./contract-actions/ContractActionMenu";
+import ContractActionHost from "./contract-actions/ContractActionHost";
 import PlayerDetailModal from "./PlayerDetailModal";
 import { CONTRACTS_SUBNAV } from "./subnav";
 import TeamSelector from "./TeamSelector";
@@ -65,13 +69,30 @@ export default function ContractsPage() {
   // Which year card is open. The panel and the grid read the same one, which
   // is what makes a card worth clicking.
   const [openSeason, setOpenSeason] = useState<number | null>(null);
-  const [extending, setExtending] = useState<RosterPlayer | null>(null);
+  const [acting, setActing] = useState<{
+    player: RosterPlayer;
+    choice: ActionChoice;
+  } | null>(null);
+  const closeAction = useCallback(() => setActing(null), []);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Offering one is only ever something you do to your own players. Viewing
-  // another team's contracts is allowed and is read-only, so the column is
-  // not drawn at all rather than drawn and refused.
   const isMyTeam = activeTeamId !== null && activeTeamId === myTeamId;
+
+  // V6 Part 3 — each player's action menu. Only the team's owner and
+  // co-owner get one (canAct); everyone else's view is read-only (3.13), so
+  // the column is not drawn at all rather than drawn and refused.
+  const { data: menus } = useContractActionsQuery(
+    { leagueId: leagueId as number, teamId: activeTeamId as number },
+    { skip: !leagueId || !activeTeamId },
+  );
+  const actionsBy = useMemo(
+    () =>
+      new Map(
+        (menus?.players ?? []).map((row) => [row.leaguePlayerId, row.actions]),
+      ),
+    [menus],
+  );
+  const canAct = !!menus?.canAct && menus.players.length > 0;
 
   // The projection the Payroll Simulator draws, read here rather than
   // recomputed so both pages cannot disagree about the same five seasons.
@@ -240,7 +261,17 @@ export default function ContractsPage() {
                 deadMoneyRows={data.deadMoneyRows}
                 capHoldRows={data.capHoldRows}
                 onView={(player) => setDetail(player.playerId)}
-                onExtend={isMyTeam ? setExtending : undefined}
+                renderActions={
+                  canAct
+                    ? (player) => (
+                        <ContractActionMenu
+                          playerName={player.name}
+                          actions={actionsBy.get(player.id) ?? []}
+                          onPick={(choice) => setActing({ player, choice })}
+                        />
+                      )
+                    : undefined
+                }
               />
             </div>
           )}
@@ -251,13 +282,23 @@ export default function ContractsPage() {
             onClose={() => setDetail(null)}
           />
 
-          {myTeamId !== null ? (
-            <ExtensionModal
+          {acting && activeTeamId !== null ? (
+            <ContractActionHost
+              key={`${acting.player.id}-${acting.choice.action.key}`}
               leagueId={leagueId}
-              teamId={myTeamId}
-              leaguePlayerId={extending?.id ?? null}
-              playerName={extending?.name ?? ""}
-              onClose={() => setExtending(null)}
+              teamId={activeTeamId}
+              player={acting.player}
+              choice={acting.choice}
+              seasonStartYear={data.seasonStartYear}
+              capRoomFor={(year) =>
+                outlook?.seasons.find((s) => s.seasonStartYear === year)
+                  ?.capSpace ?? null
+              }
+              roster={{
+                standard: data.counts.standard,
+                minRosterSize: data.rules?.minRosterSize ?? 0,
+              }}
+              onClose={closeAction}
               onDone={setNotice}
             />
           ) : null}

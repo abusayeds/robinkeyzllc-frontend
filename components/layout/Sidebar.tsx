@@ -14,6 +14,7 @@ import { ROLE_LABEL } from "@/lib/store/features/authSlice";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import { endSession } from "@/lib/store/session";
 import { useHydrated } from "@/lib/useHydrated";
+import ActionCenterBadge from "./ActionCenterBadge";
 
 const ROOT_HREFS = new Set([
   "/dashboard",
@@ -249,6 +250,9 @@ function SidebarContent({
                     >
                       <Icon className="h-4 w-4 shrink-0" />
                       <span>{item.label}</span>
+                      {item.href === "/league-office/action-center" ? (
+                        <ActionCenterBadge />
+                      ) : null}
                     </Link>
                   </li>
                 );

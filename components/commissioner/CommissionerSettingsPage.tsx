@@ -14,6 +14,7 @@ import SaveBar from "@/components/ui/SaveBar";
 import NumberField from "@/components/ui/NumberField";
 import Toggle from "@/components/ui/Toggle";
 import StandingsEditor from "@/components/commissioner/StandingsEditor";
+import DpeRequestsSection from "@/components/commissioner/DpeRequests";
 import {
   FREE_AGENCY_LABEL,
   SETUP_MODE_BODY,
@@ -862,6 +863,9 @@ export default function CommissionerSettingsPage() {
       </SettingsCard>
 
       <StandingsEditor leagueId={leagueId} canEdit={canEdit} />
+
+      {/* V6 Part 4 — Disabled Player Exception requests. */}
+      <DpeRequestsSection leagueId={leagueId} canEdit={canEdit} />
 
       <CoCommissioners leagueId={leagueId} canEdit={canEdit} />
 

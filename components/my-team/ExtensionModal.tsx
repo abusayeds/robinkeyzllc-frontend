@@ -8,6 +8,7 @@ import {
   useOfferExtensionMutation,
 } from "@/lib/store/api/endpoints/rosterApi";
 import { money } from "@/lib/money";
+import { useEscape } from "./contract-actions/ActionDialog";
 
 const seasonLabel = (startYear: number) =>
   `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
@@ -49,6 +50,7 @@ export default function ExtensionModal({
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
+  useEscape(onClose, leaguePlayerId !== null);
   const [years, setYears] = useState<Year[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);

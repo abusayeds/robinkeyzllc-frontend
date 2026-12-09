@@ -100,9 +100,11 @@ export function SeasonExceptionsCard({ season }: { season: OutlookSeason }) {
               }`}
             >
               {one.why ??
-                (one.amount === null
-                  ? "Minimum contracts"
-                  : "Full amount available")}
+                (one.expiresAt
+                  ? `One-year signing · use by ${new Date(one.expiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`
+                  : one.amount === null
+                    ? "Minimum contracts"
+                    : "Full amount available")}
             </p>
           </div>
         ))}

@@ -499,6 +499,8 @@ export type OutlookSeason = {
      * on screen and colours the reason red.
      */
     blockedBy?: "repeatTaxpayer" | null;
+    /** V6 Part 4 — set on an approved Disabled Player Exception. */
+    expiresAt?: string | null;
   }[];
 };
 

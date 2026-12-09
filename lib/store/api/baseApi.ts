@@ -95,6 +95,10 @@ export const baseApi = createApi({
     "Standings",
     "Schedule",
     "NbaSync",
+    // V6 Part 4 — Disabled Player Exception requests.
+    "Dpe",
+    // V6 Part 3 — the per-player contract action menu.
+    "ContractActions",
   ],
   refetchOnReconnect: true,
   endpoints: () => ({}),

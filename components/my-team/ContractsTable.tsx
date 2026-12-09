@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import type {
   ContractSeason,
   RosterPlayer,
@@ -113,15 +113,18 @@ export default function ContractsTable({
   deadMoneyRows,
   capHoldRows,
   onView,
-  onExtend,
+  renderActions,
 }: {
   players: RosterPlayer[];
   seasons: number[];
   deadMoneyRows: { id: number; name: string; amount: number }[];
   capHoldRows: CapHoldRow[];
   onView: (player: RosterPlayer) => void;
-  /** Left out when looking at somebody else's team. */
-  onExtend?: (player: RosterPlayer) => void;
+  /**
+   * V6 3.1 — the row's action menu. Left out when looking at somebody else's
+   * team, which is view-only (3.13), so the column is not drawn at all.
+   */
+  renderActions?: (player: RosterPlayer) => ReactNode;
 }) {
   // The holds belong to this season, the first column.
   const holdByPlayer = useMemo(
@@ -175,8 +178,8 @@ export default function ContractsTable({
             {/* V5 asked for this column, and asked that it not be frozen on a
                 phone — so it is an ordinary last column rather than a second
                 sticky one. */}
-            {onExtend ? (
-              <th className="px-3 py-2.5 text-right">Extension</th>
+            {renderActions ? (
+              <th className="px-3 py-2.5 text-right">Actions</th>
             ) : null}
           </tr>
         </thead>
@@ -234,22 +237,9 @@ export default function ContractsTable({
                   })()}
                 </td>
               ))}
-              {onExtend ? (
+              {renderActions ? (
                 <td className="px-3 py-2.5 text-right">
-                  {/* Whether he is actually eligible is Rules 10.7/10.8, and
-                      the modal asks the server. The button opens that answer
-                      rather than guessing it from the row. */}
-                  {player.contract ? (
-                    <button
-                      type="button"
-                      onClick={() => onExtend(player)}
-                      className="whitespace-nowrap rounded-lg border border-brand-border px-2.5 py-1 text-xs font-semibold text-brand-muted transition hover:bg-brand-soft hover:text-brand-dark"
-                    >
-                      Offer
-                    </button>
-                  ) : (
-                    <span className="text-brand-border">—</span>
-                  )}
+                  {renderActions(player)}
                 </td>
               ) : null}
             </tr>
@@ -268,7 +258,7 @@ export default function ContractsTable({
                 {short(total)}
               </td>
             ))}
-            {onExtend ? <td /> : null}
+            {renderActions ? <td /> : null}
           </tr>
         </tfoot>
       </table>

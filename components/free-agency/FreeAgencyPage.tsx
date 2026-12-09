@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { FiAlertTriangle, FiSearch } from "react-icons/fi";
 import {
   useFreeAgentPoolQuery,
@@ -69,6 +70,19 @@ export default function FreeAgencyPage() {
   const [withdrawTarget, setWithdrawTarget] = useState<Offer | null>(null);
   const [detailPlayerId, setDetailPlayerId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // ?player=<leaguePlayerId> opens the offer form for that player once, when
+  // the pool has loaded: the contracts menu's Re-sign links here.
+  const params = useSearchParams();
+  const preselect = Number(params.get("player")) || null;
+  const preselected = useRef(false);
+  useEffect(() => {
+    if (!preselect || preselected.current || !pool || !myTeamId) return;
+    preselected.current = true;
+    const player = pool.players.find((p) => p.leaguePlayerId === preselect);
+    if (player) setOfferFor(player);
+    else setError("That player is not in the free agent pool right now.");
+  }, [preselect, pool, myTeamId]);
 
   // Positions the pool actually has (G / F / C / pairs) — not the five the
   // design drew from a different data source.

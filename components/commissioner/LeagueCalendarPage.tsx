@@ -570,6 +570,15 @@ export default function LeagueCalendarPage() {
                         <span className="text-sm font-medium text-brand-dark">
                           {event.title}
                         </span>
+                        {event.key ? (
+                          <span
+                            data-testid="rule-date-tag"
+                            title="The contract rules read this date. It can be moved but not deleted."
+                            className="rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase text-brand-muted"
+                          >
+                            Rule date
+                          </span>
+                        ) : null}
                       </div>
                     </td>
                     <td className="px-4 py-3">
@@ -594,13 +603,15 @@ export default function LeagueCalendarPage() {
                           >
                             Edit
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => remove(event.id)}
-                            className="rounded-md border border-red-200 px-3 py-1 text-xs font-semibold text-red-500 transition hover:bg-red-50"
-                          >
-                            Delete
-                          </button>
+                          {event.key ? null : (
+                            <button
+                              type="button"
+                              onClick={() => remove(event.id)}
+                              className="rounded-md border border-red-200 px-3 py-1 text-xs font-semibold text-red-500 transition hover:bg-red-50"
+                            >
+                              Delete
+                            </button>
+                          )}
                         </div>
                       </td>
                     ) : null}
@@ -629,7 +640,7 @@ export default function LeagueCalendarPage() {
           error={modalError}
           onClose={() => setEditing(null)}
           onSave={saveExisting}
-          onDelete={() => remove(editing.id)}
+          onDelete={editing.key ? undefined : () => remove(editing.id)}
         />
       ) : null}
     </div>
