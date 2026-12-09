@@ -30,7 +30,12 @@ import {
   FiInfo,
 } from "react-icons/fi";
 import { RiExchangeFundsLine } from "react-icons/ri";
-import { LuBuilding2, LuRefreshCw, LuUsers } from "react-icons/lu";
+import {
+  LuBuilding2,
+  LuRefreshCw,
+  LuUserMinus,
+  LuUsers,
+} from "react-icons/lu";
 
 export type NavItem = {
   label: string;
@@ -90,6 +95,11 @@ export const dashboardNav: NavSection[] = [
         label: "Free Agency",
         href: "/league/free-agency",
         icon: MdOutlinePersonSearch,
+      },
+      {
+        label: "Waiver Wire",
+        href: "/league/waivers",
+        icon: LuUserMinus,
       },
       {
         label: "Draft",
@@ -210,6 +220,13 @@ export const commissionerNav: NavSection[] = [
         label: "Free Agency Management",
         href: "/league-office/free-agency",
         icon: MdOutlinePersonSearch,
+      },
+      // V6 3.2 — claims are decided by priority, and the commissioner can
+      // resolve periods that have ended.
+      {
+        label: "Waiver Wire",
+        href: "/league/waivers",
+        icon: LuUserMinus,
       },
     ],
   },
@@ -387,6 +404,7 @@ export const pageTitles: Record<string, string> = {
   "/league/transactions": "Transactions",
   "/league/trade-finder": "Trade Finder",
   "/league/free-agency": "Free Agency",
+  "/league/waivers": "Waiver Wire",
   "/league/draft": "Draft",
   "/league/draft/rookie": "Rookie Draft",
   "/league/draft/startup": "Startup Draft",

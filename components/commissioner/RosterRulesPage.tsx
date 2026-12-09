@@ -7,6 +7,7 @@ import { canManageLeague } from "@/lib/store/features/activeLeagueSlice";
 import { useSavedFlash } from "@/lib/useSavedFlash";
 import NumberField from "@/components/ui/NumberField";
 import SaveBar from "@/components/ui/SaveBar";
+import WaiverSettingsCard from "./WaiverSettingsCard";
 import {
   PREGAME_LOCK_OPTIONS,
   SLOT_LABEL,
@@ -388,6 +389,14 @@ export default function RosterRulesPage() {
           </div>
         </div>
       </SettingsCard>
+
+      {settings ? (
+        <WaiverSettingsCard
+          leagueId={leagueId}
+          settings={settings}
+          canEdit={canEdit}
+        />
+      ) : null}
 
       {canEdit ? (
         <SaveBar

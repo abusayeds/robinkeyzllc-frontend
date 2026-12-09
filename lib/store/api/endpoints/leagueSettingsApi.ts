@@ -120,9 +120,18 @@ export type LeagueSettings = {
   hardCapEnabled: boolean;
   hardCapThreshold: HardCapThreshold;
   roster: RosterRules;
+  /** V6 3.2 / Rule 10.13 — the waiver period and priority. */
+  waivers: {
+    periodHours: number;
+    priority: WaiverPriorityMode;
+    /** Team ids, highest priority first; used in custom mode. */
+    order: number[];
+  };
   thresholds: CapThresholds;
   updatedAt: string;
 };
+
+export type WaiverPriorityMode = "reverseStandings" | "custom";
 
 // The payload is flat even though the response nests the trading rules,
 // because PATCH only ever carries the keys that actually changed.
@@ -146,6 +155,9 @@ export type LeagueSettingsPatch = Partial<
     slotBench: number;
     slotIr: number;
     pregameLockMinutes: number;
+    waiverPeriodHours: number;
+    waiverPriority: WaiverPriorityMode;
+    waiverOrder: number[];
   }
 >;
 
@@ -192,6 +204,7 @@ export const leagueSettingsApi = baseApi.injectEndpoints({
       transformResponse: (r: ApiResponse<LeagueSettings>) => unwrap(r),
       invalidatesTags: (_result, _error, { leagueId }) => [
         { type: "LeagueSettings" as const, id: leagueId },
+        { type: "Waivers" as const, id: leagueId },
       ],
     }),
 

@@ -99,6 +99,8 @@ export const baseApi = createApi({
     "Dpe",
     // V6 Part 3 — the per-player contract action menu.
     "ContractActions",
+    // V6 3.2 / Rule 10.13 — the waiver wire and claims.
+    "Waivers",
   ],
   refetchOnReconnect: true,
   endpoints: () => ({}),

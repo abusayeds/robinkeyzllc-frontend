@@ -114,6 +114,8 @@ export type WaivePreview = {
 
 export type WaiveResult = {
   playerName: string;
+  /** Rule 10.13 — when his waiver period ends. */
+  clearsAt: string;
   stretched: boolean;
   seasons: DeadSeason[];
   total: number;
@@ -281,6 +283,7 @@ export const teamRosterApi = baseApi.injectEndpoints({
       // A waive empties a roster spot, writes dead money and ends a contract,
       // so the roster, the cap sheet and the transactions feed all move.
       invalidatesTags: (_result, _error, { leagueId }) => [
+        { type: "Waivers" as const, id: leagueId },
         { type: "Rosters" as const, id: leagueId },
         { type: "Salaries" as const, id: leagueId },
         { type: "Trades" as const, id: leagueId },

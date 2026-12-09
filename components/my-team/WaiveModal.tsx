@@ -85,7 +85,10 @@ export default function WaiveModal({
           result.total > 0
             ? `${money(result.total)} of dead money${result.stretched ? ", stretched" : ""}.`
             : "No dead money."
-        }`,
+        } He is on waivers until ${new Date(result.clearsAt).toLocaleString(
+          "en-US",
+          { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" },
+        )}; a claim by another team clears the dead cap.`,
       );
       onClose();
     } catch (e) {
@@ -112,7 +115,9 @@ export default function WaiveModal({
               Waive {playerName}
             </h2>
             <p className="text-xs text-brand-muted">
-              His guaranteed money stays on your books.
+              He goes on waivers. If another team claims him, it takes on his
+              contract and your dead cap for him is cleared. If nobody does,
+              his guaranteed money stays on your books.
             </p>
           </div>
           <button
