@@ -6,6 +6,8 @@ import type { RosterPlayer } from "@/lib/store/api/endpoints/rosterApi";
 import ExtensionModal from "../ExtensionModal";
 import DynamicExtensionModal from "@/components/free-agency/dynamic/DynamicExtensionModal";
 import { useDfaStatusQuery } from "@/lib/store/api/endpoints/dfaApi";
+import { useListOnTradeBlockMutation } from "@/lib/store/api/endpoints/tradeApi";
+import { getApiErrorMessage } from "@/lib/store/api";
 import WaiveModal from "../WaiveModal";
 import DpeRequestModal from "../DpeRequestModal";
 import type { ActionChoice } from "./ContractActionMenu";
@@ -49,6 +51,7 @@ export default function ContractActionHost({
   const { data: dfaStatus } = useDfaStatusQuery(leagueId);
   const { action } = choice;
   const detail = action.detail ?? {};
+  const [listOnBlock] = useListOnTradeBlockMutation();
 
   // The two that leave the page.
   useEffect(() => {
@@ -58,8 +61,24 @@ export default function ContractActionHost({
     } else if (action.key === "resign") {
       router.push(`/league/free-agency?player=${player.id}`);
       onClose();
+    } else if (action.key === "tradeBlock") {
+      // V6 (client notes page 40) — listed straight from the menu.
+      listOnBlock({ leagueId, leaguePlayerId: player.id })
+        .unwrap()
+        .then(() => onDone(`${player.name} is on the trade block.`))
+        .catch((error) => onDone(getApiErrorMessage(error)))
+        .finally(onClose);
     }
-  }, [action.key, player.id, router, onClose]);
+  }, [
+    action.key,
+    player.id,
+    player.name,
+    leagueId,
+    router,
+    onClose,
+    onDone,
+    listOnBlock,
+  ]);
 
   const base = {
     leagueId,

@@ -5,6 +5,7 @@ import type { ApiResponse } from "../types";
 export type ActionKey =
   | "waive"
   | "trade"
+  | "tradeBlock"
   | "extension"
   | "teamOption"
   | "qualifyingOffer"

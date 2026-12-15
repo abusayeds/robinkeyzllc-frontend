@@ -238,7 +238,20 @@ export type TeamRosterView = {
     isStretched: boolean;
   }[];
   capHoldRows: CapHoldRow[];
+  /**
+   * V6 — every season's cap holds, this one included: a hold sits in his row
+   * in each season the team holds his rights without a contract.
+   */
+  capHoldCells: CapHoldCell[];
   players: RosterPlayer[];
+};
+
+export type CapHoldCell = {
+  leaguePlayerId: number;
+  seasonStartYear: number;
+  amount: number;
+  basis: string | null;
+  isQualifyingOffer: boolean;
 };
 
 export const teamRosterApi = baseApi.injectEndpoints({

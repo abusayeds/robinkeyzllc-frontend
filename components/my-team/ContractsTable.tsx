@@ -2,6 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import type {
+  CapHoldCell,
   ContractSeason,
   RosterPlayer,
 } from "@/lib/store/api/endpoints/rosterApi";
@@ -89,20 +90,21 @@ function SeasonCell({ season }: { season: ContractSeason | undefined }) {
 }
 
 /**
- * V6 — a rights-held player has no contract this season, only a cap hold.
- * It is drawn in grey with a CH chip, the rule that set it on hover.
+ * V6 — a season the team holds his rights without a contract carries only a
+ * cap hold, labelled "CH $12.4M" so it isn't mistaken for a salary. The rule
+ * that set it shows on hover.
  */
-function HoldCell({ hold }: { hold: CapHoldRow }) {
+function HoldCell({ hold }: { hold: CapHoldCell }) {
   return (
     <span
       className="whitespace-nowrap text-brand-muted"
       title={hold.basis ?? "Cap hold"}
       data-testid="cap-hold-cell"
     >
-      {short(hold.amount)}
-      <span className="ml-1 rounded bg-brand-soft px-1 py-0.5 text-[9px] font-bold text-brand-muted ring-1 ring-brand-border">
+      <span className="mr-1 rounded bg-brand-soft px-1 py-0.5 text-[9px] font-bold text-brand-muted ring-1 ring-brand-border">
         CH
       </span>
+      {short(hold.amount)}
     </span>
   );
 }
@@ -112,6 +114,7 @@ export default function ContractsTable({
   seasons,
   deadMoneyRows,
   capHoldRows,
+  capHoldCells,
   onView,
   renderActions,
 }: {
@@ -119,6 +122,7 @@ export default function ContractsTable({
   seasons: number[];
   deadMoneyRows: { id: number; name: string; amount: number }[];
   capHoldRows: CapHoldRow[];
+  capHoldCells: CapHoldCell[];
   onView: (player: RosterPlayer) => void;
   /**
    * V6 3.1 — the row's action menu. Left out when looking at somebody else's
@@ -126,15 +130,16 @@ export default function ContractsTable({
    */
   renderActions?: (player: RosterPlayer) => ReactNode;
 }) {
-  // The holds belong to this season, the first column.
-  const holdByPlayer = useMemo(
+  // Each hold sits in its own season's column.
+  const holdByCell = useMemo(
     () =>
       new Map(
-        capHoldRows
-          .filter((row) => row.leaguePlayerId !== undefined)
-          .map((row) => [row.leaguePlayerId as number, row]),
+        capHoldCells.map((cell) => [
+          `${cell.leaguePlayerId}-${cell.seasonStartYear}`,
+          cell,
+        ]),
       ),
-    [capHoldRows],
+    [capHoldCells],
   );
 
   // Totals are summed from the same rows the table prints, so a column and its
@@ -225,9 +230,11 @@ export default function ContractsTable({
                     const season = player.contract?.seasons.find(
                       (s) => s.seasonStartYear === year,
                     );
+                    // Only where he isn't under contract that season, and
+                    // never for a two-way player.
                     const hold =
-                      !season && year === seasons[0]
-                        ? holdByPlayer.get(player.id)
+                      !season && player.slotType !== "twoWay"
+                        ? holdByCell.get(`${player.id}-${year}`)
                         : undefined;
                     return hold ? (
                       <HoldCell hold={hold} />

@@ -31,13 +31,10 @@ import TeamSelector from "./TeamSelector";
 import { useViewedTeam } from "./viewedTeam";
 
 /**
- * How many seasons the grid falls back to before the outlook has loaded.
- *
- * The real span is the league's own pick-trading window, which the outlook
- * is built from: the client's rule is that every table showing future league
- * years shows the same number of them.
+ * V6 (client notes page 39) — the Contracts page always shows 7 seasons,
+ * whatever the league's draft pick trading years are set to.
  */
-const FALLBACK_SEASON_COLUMNS = 7;
+const CONTRACT_SEASONS = 7;
 
 export default function ContractsPage() {
   const pathname = usePathname();
@@ -97,7 +94,11 @@ export default function ContractsPage() {
   // The projection the Payroll Simulator draws, read here rather than
   // recomputed so both pages cannot disagree about the same five seasons.
   const { data: outlook } = usePayrollOutlookQuery(
-    { leagueId: leagueId as number, teamId: activeTeamId as number },
+    {
+      leagueId: leagueId as number,
+      teamId: activeTeamId as number,
+      seasons: CONTRACT_SEASONS,
+    },
     { skip: !leagueId || !activeTeamId },
   );
 
@@ -118,7 +119,7 @@ export default function ContractsPage() {
     }
     if (!data) return [];
     return Array.from(
-      { length: FALLBACK_SEASON_COLUMNS },
+      { length: CONTRACT_SEASONS },
       (_, index) => data.seasonStartYear + index,
     );
   }, [outlook, data]);
@@ -260,6 +261,7 @@ export default function ContractsPage() {
                 seasons={seasons}
                 deadMoneyRows={data.deadMoneyRows}
                 capHoldRows={data.capHoldRows}
+                capHoldCells={data.capHoldCells ?? []}
                 onView={(player) => setDetail(player.playerId)}
                 renderActions={
                   canAct

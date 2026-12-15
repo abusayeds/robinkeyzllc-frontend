@@ -8,7 +8,6 @@ import {
   seasonTag,
   useLeagueHardCapsQuery,
   useLeagueSalariesQuery,
-  useRecalculateCapHoldsMutation,
   useSaveTaxHistoryMutation,
   type SalaryCap,
   type SalaryContract,
@@ -588,25 +587,6 @@ export default function SalaryManagementPage() {
 
   const [retire] = useRetireTradeExceptionMutation();
 
-  // V6 — cap holds are worked out by the rules; after correcting a salary or
-  // Bird years a commissioner can have them worked out again.
-  const [recalculateHolds, recalculation] = useRecalculateCapHoldsMutation();
-  const [holdsMessage, setHoldsMessage] = useState<string | null>(null);
-  const onRecalculateHolds = async () => {
-    if (!leagueId) return;
-    setHoldsMessage(null);
-    try {
-      const result = await recalculateHolds({ leagueId }).unwrap();
-      setHoldsMessage(
-        result.updated === 1
-          ? "1 cap hold recalculated."
-          : `${result.updated} cap holds recalculated.`,
-      );
-    } catch (error) {
-      setHoldsMessage(getApiErrorMessage(error));
-    }
-  };
-
   const retireException = (exceptionId: number) => {
     if (!leagueId) return;
     void retire({ leagueId, exceptionId });
@@ -679,19 +659,6 @@ export default function SalaryManagementPage() {
           {canEdit ? (
             <button
               type="button"
-              onClick={() => void onRecalculateHolds()}
-              disabled={recalculation.isLoading}
-              title="Work every calculated cap hold out again from the cap hold rules"
-              className="rounded-lg border border-brand-border px-3 py-2 text-sm font-semibold text-brand-dark transition hover:bg-brand-soft disabled:opacity-50"
-            >
-              {recalculation.isLoading
-                ? "Recalculating…"
-                : "Recalculate cap holds"}
-            </button>
-          ) : null}
-          {canEdit ? (
-            <button
-              type="button"
               onClick={() => setCreatingException(true)}
               className="rounded-lg border border-brand-border px-3 py-2 text-sm font-semibold text-brand-dark transition hover:bg-brand-soft"
             >
@@ -709,15 +676,6 @@ export default function SalaryManagementPage() {
           </div>
         </div>
       </div>
-
-      {holdsMessage ? (
-        <p
-          role="status"
-          className="rounded-lg bg-brand-soft px-4 py-2.5 text-sm text-brand-dark"
-        >
-          {holdsMessage}
-        </p>
-      ) : null}
 
       {cap && !capIsSet ? (
         <div className="rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-700">

@@ -545,10 +545,10 @@ export const payrollApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     payrollOutlook: builder.query<
       PayrollOutlook,
-      { leagueId: number; teamId: number }
+      { leagueId: number; teamId: number; seasons?: number }
     >({
-      query: ({ leagueId, teamId }) =>
-        `/leagues/${leagueId}/salaries/outlook/${teamId}`,
+      query: ({ leagueId, teamId, seasons }) =>
+        `/leagues/${leagueId}/salaries/outlook/${teamId}${seasons ? `?seasons=${seasons}` : ""}`,
       transformResponse: (r: ApiResponse<PayrollOutlook>) => unwrap(r),
       providesTags: (_result, _error, { leagueId }) => [
         { type: "Salaries" as const, id: leagueId },
@@ -595,22 +595,6 @@ export const capHoldApi = baseApi.injectEndpoints({
       ],
     }),
 
-    /** V6 — work every calculated cap hold out again. Commissioners only. */
-    recalculateCapHolds: builder.mutation<
-      { updated: number },
-      { leagueId: number }
-    >({
-      query: ({ leagueId }) => ({
-        url: `/leagues/${leagueId}/cap/holds/recalculate`,
-        method: "POST",
-      }),
-      transformResponse: (r: ApiResponse<{ updated: number }>) => unwrap(r),
-      invalidatesTags: (_result, _error, { leagueId }) => [
-        { type: "Salaries" as const, id: leagueId },
-        { type: "Rosters" as const, id: leagueId },
-      ],
-    }),
-
     /**
      * V6 — renounce a free agent's rights: his hold comes off and the team
      * loses his Bird rights. The Contracts page action menu (V6 Part 3) uses it.
@@ -633,7 +617,6 @@ export const capHoldApi = baseApi.injectEndpoints({
 
 export const {
   useMinimumScaleQuery,
-  useRecalculateCapHoldsMutation,
   useRenounceRightsMutation,
 } = capHoldApi;
 

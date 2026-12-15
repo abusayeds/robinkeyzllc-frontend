@@ -485,6 +485,8 @@ export const tradeApi = baseApi.injectEndpoints({
       transformResponse: (r: ApiResponse<TradeBlock>) => unwrap(r),
       invalidatesTags: (_result, _error, { leagueId }) => [
         { type: "TradeBlock" as const, id: leagueId },
+        // V6 — the Contracts menu greys out Add to Trade Block once listed.
+        { type: "ContractActions" as const, id: leagueId },
       ],
     }),
 
@@ -499,6 +501,8 @@ export const tradeApi = baseApi.injectEndpoints({
       transformResponse: (r: ApiResponse<TradeBlock>) => unwrap(r),
       invalidatesTags: (_result, _error, { leagueId }) => [
         { type: "TradeBlock" as const, id: leagueId },
+        // V6 — the Contracts menu greys out Add to Trade Block once listed.
+        { type: "ContractActions" as const, id: leagueId },
       ],
     }),
   }),
