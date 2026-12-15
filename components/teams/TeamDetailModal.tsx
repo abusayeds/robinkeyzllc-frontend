@@ -12,6 +12,8 @@ import {
   type LeagueTeamRow,
 } from "./utils";
 import { useModalShell } from "@/lib/useModalShell";
+import { useAppDispatch } from "@/lib/store/hooks";
+import { setContractsViewTeamId } from "@/lib/store/features/uiSlice";
 
 /**
  * Room left under each of Article 3's thresholds.
@@ -55,6 +57,7 @@ export default function TeamDetailModal({
   onClose: () => void;
 }) {
   useModalShell(Boolean(team), onClose);
+  const dispatch = useAppDispatch();
 
   if (!team) return null;
 
@@ -138,14 +141,11 @@ export default function TeamDetailModal({
         </div>
 
         <div className="flex flex-wrap gap-2 border-t border-brand-border px-5 py-4">
-          <Link
-            href="/dashboard"
-            className="flex-1 rounded-lg border border-brand-border px-3 py-2 text-center text-sm font-semibold text-brand-dark transition hover:bg-brand-soft"
-          >
-            Team Dashboard
-          </Link>
+          {/* V6 (Navigation item 4): no Team Dashboard button. Item 3:
+              Contracts opens this team's contracts. */}
           <Link
             href="/my-team/contracts"
+            onClick={() => dispatch(setContractsViewTeamId(team.id))}
             className="flex-1 rounded-lg border border-brand-border px-3 py-2 text-center text-sm font-semibold text-brand-dark transition hover:bg-brand-soft"
           >
             Contracts
@@ -156,8 +156,9 @@ export default function TeamDetailModal({
           >
             Trade Block
           </Link>
+          {/* V6 (Navigation item 4): the trade builder opens with this team. */}
           <Link
-            href="/my-team/trade-center"
+            href={`/my-team/trade-center?team=${team.id}`}
             className="flex-1 rounded-lg bg-brand-cta px-3 py-2 text-center text-sm font-semibold text-white transition hover:bg-brand-cta-dark"
           >
             Send Offer

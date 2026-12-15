@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { useAppSelector } from "@/lib/store/hooks";
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
+import { setContractsViewTeamId } from "@/lib/store/features/uiSlice";
 import { useHydrated } from "@/lib/useHydrated";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
@@ -22,6 +24,18 @@ export default function DashboardShell({
   // Same reason as in Sidebar: the role comes from localStorage, so the server
   // render has to stay role-neutral.
   const hydrated = useHydrated();
+
+  // V6 (Navigation item 3): Contracts shows another team only when it was
+  // opened for that team (Teams page, search, League finances). Leaving the
+  // Contracts and Draft Picks tabs forgets it, so opening Contracts from
+  // anywhere else always shows the user's own team.
+  const pathname = usePathname();
+  const dispatch = useAppDispatch();
+  useEffect(() => {
+    if (pathname !== "/my-team/contracts" && pathname !== "/my-team/draft-picks") {
+      dispatch(setContractsViewTeamId(null));
+    }
+  }, [pathname, dispatch]);
   const isOwner = hydrated && role === "owner";
   const isCommissioner =
     hydrated &&

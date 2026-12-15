@@ -79,11 +79,6 @@ export const dashboardNav: NavSection[] = [
       { label: "Teams", href: "/league/teams", icon: MdOutlineGroups },
       // V6: Avora's own player rankings, the same in every league.
       { label: "Rankings", href: "/league/rankings", icon: TbListNumbers },
-      {
-        label: "Schedule",
-        href: "/league/schedule",
-        icon: MdOutlineCalendarMonth,
-      },
       { label: "League News", href: "/league/news", icon: BiNews },
       {
         label: "Transactions",
@@ -422,7 +417,6 @@ export const pageTitles: Record<string, string> = {
   "/league/teams": "Teams",
   "/league/rankings": "Player Rankings",
   "/notifications": "Notifications",
-  "/league/schedule": "Schedule",
   "/league/news": "League News",
   "/league/transactions": "Transactions",
   "/league/trade-finder": "Trade Finder",

@@ -4,11 +4,13 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { FiMail, FiPlus, FiShield } from "react-icons/fi";
+import { HiOutlineMail } from "react-icons/hi";
+import NotificationsMenu from "@/components/layout/NotificationsMenu";
+import UserMenu from "@/components/layout/UserMenu";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import { setRole } from "@/lib/store/features/authSlice";
 import { setActiveLeague } from "@/lib/store/features/activeLeagueSlice";
 import CreateLeagueModal from "@/components/home/CreateLeagueModal";
-import { avatarSrc, initials } from "@/lib/avatar";
 import { useHydrated } from "@/lib/useHydrated";
 import {
   API_URL,
@@ -90,7 +92,6 @@ export default function AvoraHomePage() {
   // to stay anonymous or React reports a hydration mismatch.
   const hydrated = useHydrated();
   const displayName = hydrated ? (user?.name ?? "there") : "there";
-  const avatar = hydrated ? avatarSrc(user?.image) : null;
 
   // Every league office and team page reads the league from here rather than
   // from its own URL.
@@ -127,46 +128,47 @@ export default function AvoraHomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-brand-soft px-6 py-10 md:px-12 md:py-14">
-      <div className="mx-auto max-w-5xl">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-brand-dark">Avora Home</h1>
-            <p className="mt-1 text-sm font-semibold text-brand-dark">
-              Welcome back, {displayName}. 👋
-            </p>
-            <p className="mt-0.5 text-sm text-brand-muted">
-              Your league hub. Create, join, and manage your leagues.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-brand-forest text-xs font-semibold text-brand-accent">
-              {avatar ? (
-                <Image
-                  src={avatar}
-                  alt={displayName}
-                  width={36}
-                  height={36}
-                  unoptimized
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                initials(displayName)
-              )}
-            </div>
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-semibold text-brand-dark">
-                {displayName}
-              </p>
-              <p className="text-xs text-brand-muted">
-                {user?.email ?? "Demo session"}
-              </p>
-            </div>
-          </div>
+    <div className="min-h-screen bg-brand-soft">
+      {/* V6 (Navigation item 2): the same top bar and icon menu as the other
+          pages, with the account dropdown. */}
+      <header className="flex items-center justify-between gap-3 bg-brand-forest px-4 py-4 text-white sm:px-6 sm:py-5 lg:px-8">
+        <div className="min-w-0">
+          <span className="relative block h-5 w-24 sm:hidden">
+            <Image
+              src="/image/avora-wordmark.png"
+              alt="AVORA"
+              fill
+              sizes="96px"
+              className="object-contain object-left"
+            />
+          </span>
+          <h1 className="hidden truncate text-lg font-semibold text-white sm:block sm:text-xl lg:text-2xl">
+            Avora Home
+          </h1>
+          <p className="mt-0.5 hidden truncate text-sm text-white/60 sm:block">
+            Welcome back, {displayName}
+          </p>
         </div>
+        <div className="flex shrink-0 items-center gap-2 sm:gap-5">
+          <NotificationsMenu />
+          <button
+            type="button"
+            aria-label="Messages"
+            disabled
+            className="hidden cursor-not-allowed rounded-full border border-white/15 p-2 text-white/40 sm:inline-flex"
+          >
+            <HiOutlineMail className="h-5 w-5" />
+          </button>
+          <UserMenu />
+        </div>
+      </header>
 
-        <div className="mt-8 grid gap-5 lg:grid-cols-2">
+      <div className="mx-auto box-content max-w-5xl px-6 py-8 md:px-12 md:py-10">
+        <p className="text-sm text-brand-muted">
+          Your league hub. Create, join, and manage your leagues.
+        </p>
+
+        <div className="mt-6 grid gap-5 lg:grid-cols-2">
           <div className="relative overflow-hidden rounded-2xl border border-brand-border bg-white p-7 shadow-card">
             <div className="pointer-events-none absolute -right-6 -top-6 h-40 w-40 rounded-full bg-brand-cta/10 blur-2xl" />
             <div className="relative">
