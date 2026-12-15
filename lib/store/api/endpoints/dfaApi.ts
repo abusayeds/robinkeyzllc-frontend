@@ -214,6 +214,11 @@ export type FundingOption = {
   year1Cap: number | null;
   available: boolean;
   why: string | null;
+  /** V6 (page 20): what a deal through this source looks like. */
+  minYears: number;
+  maxYears: number;
+  maxRaisePct: number;
+  hardCap: { apron: "first" | "second"; amount: number } | null;
 };
 
 export type SalaryRules = {
@@ -235,6 +240,8 @@ export type CapImpact = {
     restOfRoster: number;
     thisDeal: number;
     teamTotal: number;
+    /** Room under the tax line (cap holds don't count). */
+    taxRoom?: number;
     projected: boolean;
     lines: { cap: number; tax: number; firstApron: number; secondApron: number };
     lands: { level: "green" | "amber" | "red" | string; text: string };
@@ -281,7 +288,9 @@ export type OfferScreen = {
     range: { low: number; high: number } | null;
     rangeAtLength: { low: number; high: number } | null;
     breakdown: Breakdown;
+    position: string | null;
   };
+  market: { temperature: "hot" | "normal" | "cold" | null; temperaturePct: number };
   team: {
     teamId: number;
     tier: string;
