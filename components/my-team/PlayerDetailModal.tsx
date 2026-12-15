@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { FiX } from "react-icons/fi";
 import { avatarSrc } from "@/lib/avatar";
@@ -11,6 +12,8 @@ import {
 import {
   AVORA_CATEGORIES,
   useAvoraPlayerQuery,
+  usePlayerHonorsQuery,
+  type PlayerHonor,
 } from "@/lib/store/api/endpoints/rankingsApi";
 import { SLOT_LABEL, STATUS_LABEL } from "@/lib/store/api/endpoints/rosterApi";
 import { useModalShell } from "@/lib/useModalShell";
@@ -100,6 +103,15 @@ export default function PlayerDetailModal({
     { playerId: playerId as number },
     { skip: playerId === null },
   );
+
+  // V6 Phase 3: honors as this league sees them (its prior honors included).
+  const { data: honors, isLoading: honorsLoading } = usePlayerHonorsQuery(
+    { leagueId: leagueId as number, playerId: playerId as number },
+    { skip: playerId === null || !leagueId },
+  );
+  const [tab, setTab] = useState<"overview" | "awards">("overview");
+  // A different player opens on his overview.
+  useEffect(() => setTab("overview"), [playerId]);
 
   if (playerId === null) return null;
   const shown = avora?.shown ?? null;
@@ -233,6 +245,38 @@ export default function PlayerDetailModal({
             </p>
           ) : (
             <>
+              <div
+                role="tablist"
+                aria-label="Player card"
+                className="flex gap-1 border-b border-brand-border"
+              >
+                {(
+                  [
+                    ["overview", "Overview"],
+                    ["awards", `Awards${honors?.length ? ` (${honors.length})` : ""}`],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === key}
+                    onClick={() => setTab(key)}
+                    className={`-mb-px border-b-2 px-3 py-2 text-xs font-semibold transition ${
+                      tab === key
+                        ? "border-brand-cta text-brand-dark"
+                        : "border-transparent text-brand-muted hover:text-brand-dark"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {tab === "awards" ? (
+                <AwardsList honors={honors} loading={honorsLoading} />
+              ) : (
+              <>
               <div className="flex flex-wrap gap-4">
                 <span className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-brand-forest text-xl font-bold text-brand-accent">
                   {headshot ? (
@@ -514,6 +558,8 @@ export default function PlayerDetailModal({
                   </div>
                 )}
               </div>
+              </>
+              )}
             </>
           )}
         </div>
@@ -541,5 +587,55 @@ export default function PlayerDetailModal({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * V6 Phase 3: the Awards tab. Every honor he has won and the season, e.g.
+ * "MVFP 2025-26" or "All-Fantasy 2nd Team 2024-25" (PDF page 8).
+ */
+function AwardsList({
+  honors,
+  loading,
+}: {
+  honors: PlayerHonor[] | undefined;
+  loading: boolean;
+}) {
+  if (loading) {
+    return <p className="py-6 text-center text-xs text-brand-muted">Loading awards…</p>;
+  }
+  if (!honors?.length) {
+    return (
+      <p className="py-6 text-center text-xs text-brand-muted">
+        No Avora honors yet. MVFP, All-Fantasy and All-Category teams are named
+        at each season lock, among players with 15+ games.
+      </p>
+    );
+  }
+  return (
+    <ul className="divide-y divide-brand-border rounded-lg border border-brand-border">
+      {honors.map((h) => (
+        <li
+          key={`${h.season}-${h.honor}-${h.category}`}
+          className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+        >
+          <span className="min-w-0">
+            <span className="font-semibold text-brand-dark">{h.label}</span>{" "}
+            <span className="text-brand-muted">{h.seasonLabel}</span>
+          </span>
+          <span className="shrink-0 text-xs text-brand-muted">
+            {h.source === "league"
+              ? "Entered by the commissioner"
+              : h.rank
+                ? `Rank #${h.rank}`
+                : h.value !== null
+                  ? h.category === "fgPct" || h.category === "ftPct"
+                    ? `Impact ${h.value > 0 ? "+" : ""}${h.value.toFixed(2)}`
+                    : `${h.value.toFixed(1)} per game`
+                  : ""}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

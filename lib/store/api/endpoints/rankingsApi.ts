@@ -145,6 +145,56 @@ export type AvoraSettings = {
   mode: { mode: "live" | "locked"; season: number } | null;
 };
 
+// V6 Phase 3: honors (PDF page 8).
+export type HonorType =
+  | "mvfp"
+  | "allFantasy1"
+  | "allFantasy2"
+  | "allFantasy3"
+  | "allCategory";
+
+export const HONOR_OPTIONS: { value: HonorType; label: string }[] = [
+  { value: "mvfp", label: "MVFP" },
+  { value: "allFantasy1", label: "All-Fantasy 1st Team" },
+  { value: "allFantasy2", label: "All-Fantasy 2nd Team" },
+  { value: "allFantasy3", label: "All-Fantasy 3rd Team" },
+  { value: "allCategory", label: "All-Category" },
+];
+
+/** The 8 All-Category categories (every category but turnovers). */
+export const HONOR_CATEGORIES = AVORA_CATEGORIES.filter((c) => c.key !== "to");
+
+export type PlayerHonor = {
+  season: number;
+  seasonLabel: string;
+  honor: HonorType;
+  category: string;
+  label: string;
+  rank: number | null;
+  value: number | null;
+  source: "avora" | "league";
+};
+
+export type PriorHonors = {
+  firstSeason: number;
+  firstSeasonLabel: string;
+  seasons: number[];
+  honors: {
+    id: number;
+    season: number;
+    seasonLabel: string;
+    honor: HonorType;
+    category: string;
+    label: string;
+    player: {
+      id: number;
+      name: string;
+      position: string | null;
+      headshot: string | null;
+    };
+  }[];
+};
+
 export const rankingsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     avoraRankings: builder.query<
@@ -212,6 +262,53 @@ export const rankingsApi = baseApi.injectEndpoints({
       invalidatesTags: ["Rankings"],
     }),
 
+    playerHonors: builder.query<
+      PlayerHonor[],
+      { leagueId: number; playerId: number }
+    >({
+      query: ({ leagueId, playerId }) =>
+        `/leagues/${leagueId}/players/${playerId}/honors`,
+      transformResponse: (r: ApiResponse<PlayerHonor[]>) => unwrap(r),
+      providesTags: ["Honors"],
+    }),
+
+    priorHonors: builder.query<PriorHonors, number>({
+      query: (leagueId) => `/leagues/${leagueId}/prior-honors`,
+      transformResponse: (r: ApiResponse<PriorHonors>) => unwrap(r),
+      providesTags: ["Honors"],
+    }),
+
+    addPriorHonor: builder.mutation<
+      PriorHonors,
+      {
+        leagueId: number;
+        playerId: number;
+        season: number;
+        honor: HonorType;
+        category?: string;
+      }
+    >({
+      query: ({ leagueId, ...body }) => ({
+        url: `/leagues/${leagueId}/prior-honors`,
+        method: "POST",
+        body,
+      }),
+      transformResponse: (r: ApiResponse<PriorHonors>) => unwrap(r),
+      invalidatesTags: ["Honors", "Dfa"],
+    }),
+
+    removePriorHonor: builder.mutation<
+      PriorHonors,
+      { leagueId: number; id: number }
+    >({
+      query: ({ leagueId, id }) => ({
+        url: `/leagues/${leagueId}/prior-honors/${id}`,
+        method: "DELETE",
+      }),
+      transformResponse: (r: ApiResponse<PriorHonors>) => unwrap(r),
+      invalidatesTags: ["Honors", "Dfa"],
+    }),
+
     playerAgentSettings: builder.query<PlayerAgentSettings, void>({
       query: () => "/player-agent/settings",
       transformResponse: (r: ApiResponse<PlayerAgentSettings>) => unwrap(r),
@@ -245,6 +342,10 @@ export const {
   useAvoraSettingsQuery,
   useUpdateAvoraSettingsMutation,
   useRunAvoraRankingsMutation,
+  usePlayerHonorsQuery,
+  usePriorHonorsQuery,
+  useAddPriorHonorMutation,
+  useRemovePriorHonorMutation,
   usePlayerAgentSettingsQuery,
   useUpdatePlayerAgentSettingsMutation,
 } = rankingsApi;

@@ -10,6 +10,8 @@ import {
   type ContractRankSource,
 } from "@/lib/store/api/endpoints/rankingsApi";
 import { getApiErrorMessage } from "@/lib/store/api/baseApi";
+import { useAppSelector } from "@/lib/store/hooks";
+import PlayerDetailModal from "@/components/my-team/PlayerDetailModal";
 
 // V6 Phase 1 (PDF pages 1-5): Avora's own rankings, the same in every
 // league. One rank is shown: Live Rank during the regular season, the last
@@ -169,6 +171,9 @@ export default function AvoraRankingsPage() {
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState<number | null>(null);
+  // V6 Phase 3: the player card (category scores, Awards tab) from here.
+  const leagueId = useAppSelector((s) => s.activeLeague.current?.id);
+  const [card, setCard] = useState<number | null>(null);
 
   // Search as the owner types, without a request per key.
   useEffect(() => {
@@ -292,9 +297,17 @@ export default function AvoraRankingsPage() {
                             <FiChevronRight className="shrink-0 text-brand-muted" />
                           )}
                           <span>
-                            <span className="block font-medium text-brand-dark">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                // The row itself opens the blend detail.
+                                e.stopPropagation();
+                                setCard(row.playerId);
+                              }}
+                              className="block text-left font-medium text-brand-dark hover:text-brand-cta-dark hover:underline"
+                            >
                               {row.name}
-                            </span>
+                            </button>
                             <span className="block text-xs text-brand-muted">
                               {[row.position, row.team]
                                 .filter(Boolean)
@@ -351,6 +364,12 @@ export default function AvoraRankingsPage() {
           </button>
         </div>
       ) : null}
+
+      <PlayerDetailModal
+        playerId={card}
+        leagueId={leagueId}
+        onClose={() => setCard(null)}
+      />
     </div>
   );
 }

@@ -15,6 +15,7 @@ import NumberField from "@/components/ui/NumberField";
 import Toggle from "@/components/ui/Toggle";
 import StandingsEditor from "@/components/commissioner/StandingsEditor";
 import DpeRequestsSection from "@/components/commissioner/DpeRequests";
+import PriorHonorsSection from "@/components/commissioner/PriorHonorsSection";
 import type { BlendPreset } from "@/lib/store/api/endpoints/rankingsApi";
 
 // V6 Phase 2: how the Avora ask blends this season with past seasons.
@@ -976,6 +977,9 @@ export default function CommissionerSettingsPage() {
 
       {/* V6 Part 4 — Disabled Player Exception requests. */}
       <DpeRequestsSection leagueId={leagueId} canEdit={canEdit} />
+
+      {/* V6 Phase 3 — honors from seasons before the league joined Avora. */}
+      <PriorHonorsSection leagueId={leagueId} canEdit={canEdit} />
 
       <CoCommissioners leagueId={leagueId} canEdit={canEdit} />
 

@@ -102,6 +102,8 @@ export const baseApi = createApi({
     // V6 3.2 / Rule 10.13 — the waiver wire and claims.
     "Waivers",
     "Rankings",
+    // V6 Phase 3 — honors (Awards tab, commissioner's prior honors).
+    "Honors",
     "PlayerAgentSettings",
     // Dynamic Free Agency: the board, offers, accepted deals, signed players.
     "Dfa",
