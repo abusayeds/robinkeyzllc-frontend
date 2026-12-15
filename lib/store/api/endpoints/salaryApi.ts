@@ -636,3 +636,43 @@ export const {
   useRecalculateCapHoldsMutation,
   useRenounceRightsMutation,
 } = capHoldApi;
+
+/** V6 — the dashboard's League finances card: every team on one scale. */
+export type LeagueFinancesTeam = {
+  id: number;
+  name: string;
+  abbr: string;
+  color: string;
+  logo: string | null;
+  /** What the tax and the aprons read (no cap holds). */
+  payroll: number;
+  /** What the cap reads (cap holds included). */
+  capSalary: number;
+  capSpace: number | null;
+  tier: Tier;
+};
+
+export type LeagueFinances = {
+  seasonStartYear: number;
+  lines: {
+    salaryCap: number;
+    luxuryTax: number;
+    firstApron: number;
+    secondApron: number;
+  };
+  teams: LeagueFinancesTeam[];
+};
+
+export const leagueFinancesApi = baseApi.injectEndpoints({
+  endpoints: (builder) => ({
+    leagueFinances: builder.query<LeagueFinances, { leagueId: number }>({
+      query: ({ leagueId }) => `/leagues/${leagueId}/salaries/finances`,
+      transformResponse: (r: ApiResponse<LeagueFinances>) => unwrap(r),
+      providesTags: (_result, _error, { leagueId }) => [
+        { type: "Salaries" as const, id: leagueId },
+      ],
+    }),
+  }),
+});
+
+export const { useLeagueFinancesQuery } = leagueFinancesApi;

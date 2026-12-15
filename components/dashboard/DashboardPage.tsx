@@ -16,6 +16,8 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import TeamLogo from "@/components/ui/TeamLogo";
 import StandingsModal from "./StandingsModal";
 import NotificationsCard from "@/components/notifications/NotificationsCard";
+import LeagueFinancesCard from "./LeagueFinancesCard";
+import RecentNewsCard from "./RecentNewsCard";
 import {
   PHASE_COLOR,
   PHASE_LABEL,
@@ -29,10 +31,7 @@ import {
   type TeamDashboard,
 } from "@/lib/store/api/endpoints/dashboardApi";
 import { useMyLeaguesQuery } from "@/lib/store/api/endpoints/leagueApi";
-import {
-  useCategoryTotalsQuery,
-  useLeagueStandingsQuery,
-} from "@/lib/store/api/endpoints/standingsApi";
+import { useLeagueStandingsQuery } from "@/lib/store/api/endpoints/standingsApi";
 import { TIER_TONE } from "@/lib/store/api/endpoints/salaryApi";
 import { useAppSelector } from "@/lib/store/hooks";
 import { money } from "@/lib/money";
@@ -260,11 +259,6 @@ export default function DashboardPage() {
     { skip: !leagueId },
   );
 
-  const { data: totals } = useCategoryTotalsQuery(
-    { leagueId: leagueId as number, range: { kind: "ytd" } },
-    { skip: !leagueId },
-  );
-
   // Where this team sits, and how it stands in each of the nine.
   const myRow = useMemo(
     () => table?.standings.find((row) => row.id === myTeamId) ?? null,
@@ -290,34 +284,6 @@ export default function DashboardPage() {
 
   const [standingsOpen, setStandingsOpen] = useState(false);
 
-  /**
-   * This team's rank in each category, and a 0-100 bar to draw it with.
-   *
-   * Ranked here rather than on the server because it is a view of a table
-   * the page already has, and a second endpoint returning the same numbers
-   * ordered differently is a second thing that can disagree.
-   */
-  const categoryStandings = useMemo(() => {
-    const teams = totals?.teams ?? [];
-    if (!myTeamId || teams.length === 0) return [];
-
-    return (totals?.categories ?? []).map((category) => {
-      const ranked = [...teams].sort((a, b) =>
-        category.lowerBetter
-          ? a[category.key] - b[category.key]
-          : b[category.key] - a[category.key],
-      );
-      const rank =
-        ranked.findIndex((row) => row.teamId === myTeamId) + 1 || teams.length;
-
-      return {
-        label: category.label,
-        rank,
-        // Best is a full bar, worst is a short one.
-        value: ((teams.length - rank + 1) / teams.length) * 100,
-      };
-    });
-  }, [totals, myTeamId]);
 
   if (!leagueId) {
     return (
@@ -449,43 +415,14 @@ export default function DashboardPage() {
 
       {attention.length > 0 ? <Attention items={attention} /> : null}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <Card>
-          <CardHeader title="Category Standings" href="/league/standings" />
-          {categoryStandings.length === 0 ? (
-            <p className="text-sm text-brand-muted">
-              Category ranks appear once a week has been settled.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-              {categoryStandings.map((category) => {
-                const tone =
-                  category.rank <= 3
-                    ? "bg-brand-cta"
-                    : category.rank <= 8
-                      ? "bg-amber-400"
-                      : "bg-red-400";
-                return (
-                  <div key={category.label} className="flex items-center gap-2">
-                    <span className="w-9 shrink-0 text-xs font-semibold text-brand-dark">
-                      {category.label}
-                    </span>
-                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-brand-border">
-                      <span
-                        className={`block h-full rounded-full ${tone}`}
-                        style={{ width: `${category.value}%` }}
-                      />
-                    </span>
-                    <span className="w-8 shrink-0 text-right text-xs text-brand-muted">
-                      {ordinal(category.rank)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
-        <NotificationsCard leagueId={leagueId} />
+      {/* V6 (Team owner dashboard): League finances replaces category
+          standings; notifications and Recent news sit beside it. */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        <LeagueFinancesCard leagueId={leagueId} myTeamId={team.id} />
+        <div className="space-y-5">
+          <NotificationsCard leagueId={leagueId} />
+          <RecentNewsCard leagueId={leagueId} />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
