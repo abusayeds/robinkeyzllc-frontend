@@ -127,6 +127,8 @@ export type FreeAgent = {
   nbaTeam: string | null;
   experience: number | null;
   experienceIsEstimated: boolean;
+  /** V6: typed by a commissioner; otherwise worked out from the draft year. */
+  experienceIsOverride?: boolean;
   birdYears: number;
   birdRights: BirdRights;
   status: string;

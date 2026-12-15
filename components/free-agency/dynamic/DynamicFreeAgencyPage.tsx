@@ -11,7 +11,9 @@ import {
   useDfaResumeMutation,
   type BoardPlayer,
   type DfaStatus,
+  type TeamFinances,
 } from "@/lib/store/api/endpoints/dfaApi";
+import TeamLogo from "@/components/ui/TeamLogo";
 import { useAppSelector } from "@/lib/store/hooks";
 import AcceptedOffersTab from "./AcceptedOffersTab";
 import GroupsTab from "./GroupsTab";
@@ -125,6 +127,8 @@ export default function DynamicFreeAgencyPage({
 
       <KeyDates status={s} />
 
+      {board?.teamFinances ? <FinancesCard f={board.teamFinances} /> : null}
+
       <div className="inline-flex flex-wrap rounded-xl border border-brand-border bg-white p-1">
         {TABS.map((item) => (
           <button
@@ -205,6 +209,61 @@ export default function DynamicFreeAgencyPage({
   );
 }
 
+/**
+ * V6 (page 16, screen fix 6): the team's money, as the Trade Center card
+ * shows it: cap space, room under the tax and each apron, and the roster.
+ */
+function FinancesCard({ f }: { f: TeamFinances }) {
+  const dollars = (n: number) => `$${Math.round(Math.abs(n)).toLocaleString("en-US")}`;
+  return (
+    <div className="rounded-xl border border-brand-border bg-white p-4 shadow-card">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <TeamLogo name={f.name} src={f.logo} className="h-7 w-7 shrink-0" />
+          <p className="truncate text-sm font-bold text-brand-dark">{f.name} · Team finances</p>
+        </div>
+        <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-bold text-brand-dark">{f.tierLabel}</span>
+      </div>
+      <dl className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex justify-between gap-2">
+          <dt className="text-brand-muted">Salary total</dt>
+          <dd className="font-semibold text-brand-dark">{dollars(f.payroll)}</dd>
+        </div>
+        <div className="flex justify-between gap-2">
+          <dt className="text-brand-muted">Cap space</dt>
+          <dd className="font-semibold text-brand-dark">{dollars(f.capSpace)}</dd>
+        </div>
+        {f.lines.slice(1).map((l) => (
+          <div key={l.label} className="flex justify-between gap-2">
+            <dt className="text-brand-muted">{l.label}</dt>
+            <dd className={`font-semibold ${l.room < 0 ? "text-red-500" : "text-brand-cta-dark"}`}>
+              {dollars(l.room)} {l.room < 0 ? "Over" : "Under"}
+            </dd>
+          </div>
+        ))}
+        <div className="flex justify-between gap-2">
+          <dt className="text-brand-muted">Roster</dt>
+          <dd className={`font-semibold ${f.roster.count > f.roster.max ? "text-red-500" : "text-brand-dark"}`}>
+            {f.roster.count} of {f.roster.max}
+          </dd>
+        </div>
+        <div className="flex justify-between gap-2">
+          <dt className="text-brand-muted">Two-way</dt>
+          <dd className="font-semibold text-brand-dark">
+            {f.twoWay.count} of {f.twoWay.max}
+          </dd>
+        </div>
+        {f.hardCap ? (
+          <div className="flex justify-between gap-2">
+            <dt className="text-brand-muted">Hard cap</dt>
+            <dd className="font-semibold text-orange-700">{dollars(f.hardCap.amount)}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </div>
+  );
+}
+
 function KeyDates({ status }: { status: DfaStatus }) {
   const d = status.dates;
   const items: [string, string][] = [
@@ -241,7 +300,7 @@ function Board({
         <thead className="bg-brand-soft text-xs text-brand-muted">
           <tr>
             <th className="px-3 py-2 text-left">Rank</th>
-            <th className="px-3 py-2 text-left">Player</th>
+            <th className="sticky left-0 z-10 bg-brand-soft px-3 py-2 text-left">Player</th>
             <th className="px-3 py-2 text-left">Age</th>
             <th className="px-3 py-2 text-left">Asking range</th>
             <th className="px-3 py-2 text-left">Wants</th>
@@ -285,7 +344,8 @@ function BoardRow({
       <tr className="border-t border-brand-border">
         {/* Read-only: the Super Admin's imported rank. */}
         <td className="px-3 py-2 text-brand-muted">{p.rank ?? "—"}</td>
-        <td className="px-3 py-2">
+        {/* V6: pinned so the name stays in view when the table scrolls sideways on a phone. */}
+        <td className="sticky left-0 z-10 bg-white px-3 py-2 shadow-[1px_0_0_0_var(--tw-shadow-color)] shadow-brand-border">
           <button type="button" className="text-left font-medium text-brand-dark hover:underline" onClick={onToggle}>
             {p.player.name}
           </button>
@@ -297,12 +357,24 @@ function BoardRow({
           </p>
         </td>
         <td className="px-3 py-2">{p.age}</td>
-        <td className="px-3 py-2">
-          {money(p.askingRange.low)} – {money(p.askingRange.high)}
+        <td className="whitespace-nowrap px-3 py-2">
+          {p.minimumTrack ? (
+            <>Minimum {money(p.askingRange.low)}</>
+          ) : (
+            <>
+              {money(p.askingRange.low)} – {money(p.askingRange.high)}
+            </>
+          )}
         </td>
-        <td className="px-3 py-2 text-xs">
-          {p.wants.years} yr{p.wants.years === 1 ? "" : "s"}
-          {p.wants.playerOption ? ", player option" : ""}
+        <td className="whitespace-nowrap px-3 py-2 text-xs">
+          {p.minimumTrack ? (
+            "1–2 yrs"
+          ) : (
+            <>
+              {p.wants.years} yr{p.wants.years === 1 ? "" : "s"}
+              {p.wants.playerOption ? ", player option" : ""}
+            </>
+          )}
         </td>
         <td className="px-3 py-2">
           {p.status === "agreed" ? (
@@ -329,6 +401,11 @@ function BoardRow({
       {open ? (
         <tr className="border-t border-brand-border bg-brand-soft/50">
           <td colSpan={7} className="px-3 py-3">
+            {p.minimumTrack ? (
+              <p className="text-xs text-brand-dark">
+                Minimum track: his minimum, {money(p.askingRange.low)}, on a 1–2 year deal.
+              </p>
+            ) : (
             <div className="grid max-w-md gap-1 text-xs">
               <div className="flex justify-between">
                 <span className="text-brand-muted">Market value{p.breakdown.basis ? ` (${p.breakdown.basis})` : ""}</span>
@@ -367,6 +444,7 @@ function BoardRow({
                 {p.wants.playerOption ? ", player option" : ""}
               </p>
             </div>
+            )}
           </td>
         </tr>
       ) : null}

@@ -85,6 +85,7 @@ export default function FreeAgentRosterTable({
     const body: {
       birdYears?: number;
       yearsOfService?: number;
+      yearsOfServiceAuto?: boolean;
       birdRightsTeamId?: number | null;
     } = {};
 
@@ -98,6 +99,9 @@ export default function FreeAgentRosterTable({
       if (Number.isFinite(years) && years !== row.experience) {
         body.yearsOfService = years;
       }
+    } else if (row.experienceIsOverride) {
+      // V6: an emptied field goes back to the figure from his draft year.
+      body.yearsOfServiceAuto = true;
     }
 
     const picked =
@@ -221,8 +225,11 @@ export default function FreeAgentRosterTable({
                     {open && draft ? (
                       <input
                         type="number"
+                        inputMode="numeric"
                         min={0}
                         max={30}
+                        placeholder="Auto"
+                        title="Leave empty to use the figure from his draft year."
                         value={draft.yearsOfService}
                         onChange={(e) =>
                           setDraft({ ...draft, yearsOfService: e.target.value })
@@ -232,10 +239,17 @@ export default function FreeAgentRosterTable({
                     ) : (
                       <span className="text-brand-dark">
                         {row.experience ?? "—"}
-                        {row.experienceIsEstimated &&
-                        row.experience !== null ? (
+                        {row.experienceIsOverride ? (
                           <span
-                            title="Worked out from played seasons, not entered by hand."
+                            title="Set by the commissioner. Empty the field to go back to the figure from his draft year."
+                            className="ml-1 text-[11px] text-brand-muted"
+                          >
+                            set
+                          </span>
+                        ) : row.experienceIsEstimated &&
+                          row.experience !== null ? (
+                          <span
+                            title="Worked out from his first NBA season (he was undrafted), not entered by hand."
                             className="ml-1 text-[11px] text-brand-muted"
                           >
                             est.
@@ -249,8 +263,8 @@ export default function FreeAgentRosterTable({
                     {open && draft ? (
                       <input
                         type="number"
+                        inputMode="numeric"
                         min={0}
-                        max={3}
                         value={draft.birdYears}
                         onChange={(e) =>
                           setDraft({ ...draft, birdYears: e.target.value })

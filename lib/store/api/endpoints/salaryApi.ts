@@ -66,6 +66,8 @@ export type SalaryContract = {
   /** Rule 10.11 — not in the NBA feed; AVORA counts it and it can be corrected. */
   yearsOfService: number | null;
   yearsOfServiceEstimated: boolean;
+  /** V6: typed by a commissioner; otherwise worked out from the draft year. */
+  yearsOfServiceOverride?: boolean;
   isRightsHeld: boolean;
   startSeasonStartYear: number;
   endSeasonStartYear: number;
@@ -298,6 +300,8 @@ export const salaryApi = baseApi.injectEndpoints({
         leaguePlayerId: number;
         birdYears?: number;
         yearsOfService?: number;
+        /** V6: drop the override and use the figure from his draft year. */
+        yearsOfServiceAuto?: boolean;
         /** Null clears it; leaving it out keeps whatever is stored. */
         birdRightsTeamId?: number | null;
       }
@@ -322,6 +326,8 @@ export const salaryApi = baseApi.injectEndpoints({
         // The commissioner edits these from the free agent list too, so that
         // screen has to be told as well.
         { type: "FreeAgency" as const, id: leagueId },
+        // V6: a free agent's minimum and maximum follow his years of service.
+        "Dfa" as const,
       ],
     }),
     /**

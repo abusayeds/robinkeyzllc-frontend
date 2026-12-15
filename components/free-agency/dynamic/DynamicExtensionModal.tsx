@@ -6,16 +6,20 @@ import {
   useDfaExtensionScreenQuery,
   useDfaExtensionSendMutation,
   type ExtensionInput,
+  type ExtensionPreview,
   type Shape,
 } from "@/lib/store/api/endpoints/dfaApi";
 import CapImpactPanel from "./CapImpactPanel";
 import {
   ErrorBanner,
   Modal,
+  MoneyInput,
   Notice,
+  PreviousOffersPanel,
   averageOf,
   btn,
   errorText,
+  fieldLabel,
   fillByShape,
   fromYear1,
   input,
@@ -60,13 +64,23 @@ export default function DynamicExtensionModal({
   const [teamOption, setTeamOption] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [capNote, setCapNote] = useState<string | null>(null);
+  // V6 (screen fix 4): keep the last check on screen while the next one
+  // runs, so the live check and Cap impact don't vanish and jump the page.
+  const [lastCheck, setLastCheck] = useState<ExtensionPreview | undefined>(undefined);
+  useEffect(() => {
+    if (checked) setLastCheck(checked);
+  }, [checked]);
+  useEffect(() => {
+    if (!open) setLastCheck(undefined);
+  }, [open]);
+  const shown = checked ?? lastCheck;
 
   useEffect(() => {
     if (!data || !data.eligible) return;
     setSalaries(data.fill.salaries);
     setShape(data.fill.shape);
     setPct(data.fill.changePct);
-    setPlayerOption(data.fill.playerOption);
+    setPlayerOption(data.fill.salaries.length > 1 && data.fill.playerOption);
     setTeamOption(false);
   }, [data]);
 
@@ -90,6 +104,11 @@ export default function DynamicExtensionModal({
   // shape, capped by his Year 1 limit.
   const onYears = (n: number) => {
     if (!data || !data.eligible) return;
+    // V6: no options or shape on a 1-year deal.
+    if (n === 1) {
+      setPlayerOption(false);
+      setTeamOption(false);
+    }
     const needed = data.neededByYears?.find((x) => x.years === n)?.average ?? averageOf(salaries);
     const sh = shape === "custom" ? "flat" : shape;
     const p = sh === "flat" ? 0 : pct;
@@ -119,10 +138,13 @@ export default function DynamicExtensionModal({
     setError(null);
     try {
       const r = await send({ leagueId, teamId, leaguePlayerId, offer }).unwrap();
+      // V6: extensions are answered the moment they're sent.
       onDone(
         r.status === "signed"
           ? `${playerName} agreed to the extension.`
-          : `Extension offer sent to ${playerName}'s agent. He replies in 2–6 hours.`,
+          : r.status === "declined"
+            ? `${playerName}: ${r.message ?? "Not enough. He'd rather wait."}`
+            : `Extension offer sent to ${playerName}'s agent.`,
       );
       onClose();
     } catch (e) {
@@ -130,7 +152,7 @@ export default function DynamicExtensionModal({
     }
   };
 
-  const problems = checked?.problems ?? [];
+  const problems = shown?.problems ?? [];
 
   return (
     <Modal
@@ -173,7 +195,7 @@ export default function DynamicExtensionModal({
           {data.fill.note ? <Notice>{data.fill.note}</Notice> : null}
 
           <div className="grid grid-cols-3 gap-2">
-            <label className="text-xs text-brand-muted">
+            <label className={fieldLabel}>
               Years
               <select
                 className={input}
@@ -188,7 +210,8 @@ export default function DynamicExtensionModal({
                 ))}
               </select>
             </label>
-            <label className="text-xs text-brand-muted">
+            {salaries.length > 1 ? (
+            <label className={fieldLabel}>
               Shape
               <select
                 className={input}
@@ -210,7 +233,9 @@ export default function DynamicExtensionModal({
                 <option value="declining">Declining</option>
               </select>
             </label>
-            <label className="text-xs text-brand-muted">
+            ) : null}
+            {salaries.length > 1 ? (
+            <label className={fieldLabel}>
               Change / yr
               <select
                 className={input}
@@ -228,17 +253,18 @@ export default function DynamicExtensionModal({
                 ))}
               </select>
             </label>
+            ) : null}
           </div>
 
-          <label className="text-xs text-brand-muted">
+          <label className={fieldLabel}>
             Average per year
-            <input
-              className={`${input} font-semibold`}
-              value={String(Math.round(averageOf(salaries)))}
-              onChange={(e) => {
-                const v = Number(e.target.value.replace(/[^\d]/g, ""));
+            <MoneyInput
+              className="font-semibold"
+              value={salaries.length ? Math.round(averageOf(salaries)) : null}
+              onChange={(v) => {
                 if (v > 0) refill(v);
               }}
+              ariaLabel="Average per year"
             />
           </label>
           <div>
@@ -250,15 +276,14 @@ export default function DynamicExtensionModal({
           <div className="space-y-1">
             {salaries.map((s, i) => (
               <div key={i} className="flex items-center gap-2">
-                <span className="w-20 text-xs text-brand-muted">{seasonLabel(data.startSeason + i)}</span>
-                <input
-                  className={input}
-                  value={String(s)}
-                  onChange={(e) => {
-                    const v = Number(e.target.value.replace(/[^\d]/g, "")) || 0;
+                <span className="w-20 shrink-0 text-xs font-medium text-brand-dark">{seasonLabel(data.startSeason + i)}</span>
+                <MoneyInput
+                  value={s}
+                  onChange={(v) => {
                     setSalaries((cur) => cur.map((x, j) => (j === i ? v : x)));
                     setShape("custom");
                   }}
+                  ariaLabel={`${seasonLabel(data.startSeason + i)} salary`}
                 />
               </div>
             ))}
@@ -266,7 +291,8 @@ export default function DynamicExtensionModal({
           <p>
             Total <span className="font-semibold">{money(totalOf(salaries))}</span>
           </p>
-          <div className="flex gap-4">
+          {salaries.length > 1 ? (
+          <div className="flex gap-4 text-brand-dark">
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -290,9 +316,10 @@ export default function DynamicExtensionModal({
               Team option
             </label>
           </div>
-          {checked?.liveCheck ? (
-            <div className={`rounded-lg px-3 py-2 ${checked.liveCheck.ok ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
-              {checked.liveCheck.text}
+          ) : null}
+          {shown?.liveCheck ? (
+            <div className={`rounded-lg px-3 py-2 ${shown.liveCheck.ok ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
+              {shown.liveCheck.text}
             </div>
           ) : null}
           {problems.length ? (
@@ -300,14 +327,14 @@ export default function DynamicExtensionModal({
               {problems.map((p) => (
                 <li key={p}>{p}</li>
               ))}
-              {checked?.fixed ? (
+              {shown?.fixed ? (
                 <li className="list-none pt-1">
                   <button
                     type="button"
                     className={btn.small}
                     onClick={() => {
-                      if (!checked.fixed) return;
-                      setSalaries(checked.fixed);
+                      if (!shown.fixed) return;
+                      setSalaries(shown.fixed);
                       setShape("custom");
                     }}
                   >
@@ -317,8 +344,9 @@ export default function DynamicExtensionModal({
               ) : null}
             </ul>
           ) : null}
-          {checked?.capImpact ? <CapImpactPanel impact={checked.capImpact} /> : null}
+          {shown?.capImpact ? <CapImpactPanel impact={shown.capImpact} /> : null}
           {data.lastOffer?.message ? <p className="text-xs text-brand-muted">Last reply: “{data.lastOffer.message}”</p> : null}
+          <PreviousOffersPanel offers={data.previousOffers} />
         </div>
       ) : null}
     </Modal>

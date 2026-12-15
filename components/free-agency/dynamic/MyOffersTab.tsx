@@ -154,7 +154,7 @@ export default function MyOffersTab({
                     </td>
                     <td className="px-4 py-2">
                       <StatusPill status={o.status} />
-                      {o.replyPending ? <p className="text-[11px] text-brand-muted">Agent replies in 2–6 h</p> : null}
+                      {o.replyPending ? <p className="text-[11px] text-brand-muted">Waiting on his agent</p> : null}
                       {o.nearingDecision ? <p className="text-[11px] text-amber-700">Nearing a decision</p> : null}
                     </td>
                     <td className="px-4 py-2 text-xs text-brand-dark">

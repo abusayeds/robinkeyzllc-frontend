@@ -61,6 +61,9 @@ export default function EditContractModal({
   // and balldontlie publishes no experience field on any tier.
   const [birdYears, setBirdYears] = useState(0);
   const [yearsOfService, setYearsOfService] = useState(0);
+  // V6: years of service comes from his draft year unless a commissioner
+  // sets it; unticking "Automatic" makes the typed figure an override.
+  const [autoService, setAutoService] = useState(true);
 
   const [save, { isLoading: saving }] = useEditContractMutation();
   const [saveService, { isLoading: savingService }] =
@@ -80,6 +83,7 @@ export default function EditContractModal({
     );
     setBirdYears(contract.birdYears);
     setYearsOfService(contract.yearsOfService ?? 0);
+    setAutoService(!contract.yearsOfServiceOverride);
     setError(null);
   }, [contract]);
 
@@ -111,17 +115,20 @@ export default function EditContractModal({
 
     try {
       await save({ leagueId, contractId: contract.id, years }).unwrap();
-      // Only when something actually changed: the route refuses an empty body,
-      // and most edits here are to the salary rather than to these two.
-      if (
-        birdYears !== contract.birdYears ||
-        yearsOfService !== (contract.yearsOfService ?? 0)
-      ) {
+      // Only what actually changed: the route refuses an empty body, and
+      // most edits here are to the salary rather than to these.
+      const wasOverride = !!contract.yearsOfServiceOverride;
+      const toAuto = autoService && wasOverride;
+      const toManual =
+        !autoService &&
+        (!wasOverride || yearsOfService !== (contract.yearsOfService ?? 0));
+      if (birdYears !== contract.birdYears || toAuto || toManual) {
         await saveService({
           leagueId,
           leaguePlayerId: contract.leaguePlayerId,
-          birdYears,
-          yearsOfService,
+          ...(birdYears !== contract.birdYears ? { birdYears } : {}),
+          ...(toAuto ? { yearsOfServiceAuto: true } : {}),
+          ...(toManual ? { yearsOfService } : {}),
         }).unwrap();
       }
       onClose();
@@ -271,26 +278,25 @@ export default function EditContractModal({
           <div className="rounded-lg border border-brand-border p-3">
             <p className="text-xs font-bold text-brand-dark">Service</p>
             <p className="mt-0.5 text-[11px] text-brand-muted">
-              Neither of these is in the NBA feed. Bird years count seasons
-              under contract in this league (Rule 9.1); experience is counted
-              from completed seasons with a game played, and is entered here
-              when that count is wrong.
+              Bird years count seasons with the same team in this league (Rule
+              9.1) and go back to 0 when he signs with a new team. Experience
+              is worked out from his draft year (undrafted: his first NBA
+              season); untick Automatic to enter it by hand.
             </p>
 
             <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
               <label className="block">
                 <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
-                  Bird years (0–3)
+                  Bird years
                 </span>
+                {/* V6: no maximum; they keep counting while he stays. */}
                 <input
                   type="number"
+                  inputMode="numeric"
                   min={0}
-                  max={3}
                   value={birdYears}
                   onChange={(e) =>
-                    setBirdYears(
-                      Math.min(3, Math.max(0, Number(e.target.value))),
-                    )
+                    setBirdYears(Math.max(0, Math.floor(Number(e.target.value) || 0)))
                   }
                   className="w-full rounded-lg border border-brand-border px-3 py-1.5 text-sm text-brand-dark outline-none focus:border-brand-cta"
                 />
@@ -299,20 +305,32 @@ export default function EditContractModal({
               <label className="block">
                 <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
                   Experience (years)
-                  {contract.yearsOfServiceEstimated ? " · estimated" : ""}
+                  {autoService && contract.yearsOfServiceEstimated
+                    ? " · estimated"
+                    : ""}
                 </span>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min={0}
                   max={30}
                   value={yearsOfService}
+                  disabled={autoService}
                   onChange={(e) =>
                     setYearsOfService(
                       Math.min(30, Math.max(0, Number(e.target.value))),
                     )
                   }
-                  className="w-full rounded-lg border border-brand-border px-3 py-1.5 text-sm text-brand-dark outline-none focus:border-brand-cta"
+                  className="w-full rounded-lg border border-brand-border px-3 py-1.5 text-sm text-brand-dark outline-none focus:border-brand-cta disabled:bg-brand-soft"
                 />
+              </label>
+              <label className="flex items-center gap-1.5 text-[11px] text-brand-dark sm:col-start-2">
+                <input
+                  type="checkbox"
+                  checked={autoService}
+                  onChange={(e) => setAutoService(e.target.checked)}
+                />
+                Automatic (from his draft year)
               </label>
             </div>
           </div>

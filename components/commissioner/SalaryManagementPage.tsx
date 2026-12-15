@@ -237,7 +237,7 @@ function ContractRow({
       className={
         onEdit ? "cursor-pointer transition hover:bg-brand-soft/50" : undefined
       }
-      title={onEdit ? `Edit ${contract.name}&apos;s contract` : undefined}
+      title={onEdit ? `Edit ${contract.name}'s contract` : undefined}
     >
       <td className="px-4 py-2.5">
         <p className="flex items-center gap-1.5 font-medium text-brand-dark">

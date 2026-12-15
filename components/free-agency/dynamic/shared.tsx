@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
-import { FiAlertTriangle, FiX } from "react-icons/fi";
+import { useEffect, useState, type ReactNode } from "react";
+import { FiAlertTriangle, FiChevronDown, FiChevronRight, FiX } from "react-icons/fi";
 import { getApiErrorMessage } from "@/lib/store/api";
-import { STATUS_LABEL, type DfaOfferStatus, type Shape } from "@/lib/store/api/endpoints/dfaApi";
+import {
+  STATUS_LABEL,
+  type DfaOfferStatus,
+  type PreviousOffer,
+  type Shape,
+} from "@/lib/store/api/endpoints/dfaApi";
+import { money as fullMoney } from "@/lib/money";
 
 export { money, shortMoney } from "@/lib/money";
 
@@ -172,8 +178,114 @@ export const btn = {
     "rounded-lg bg-red-600 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50",
 };
 
+// V6: fields carry the normal text colour. Inside a label they used to
+// inherit its muted grey and looked disabled.
 export const input =
-  "w-full rounded-lg border border-brand-border bg-white px-3 py-2 text-sm outline-none focus:border-brand-cta";
+  "w-full rounded-lg border border-brand-border bg-white px-3 py-2 text-sm text-brand-dark outline-none focus:border-brand-cta disabled:bg-brand-soft disabled:text-brand-muted";
+
+/** A field label: readable, not greyed out. */
+export const fieldLabel = "block text-xs font-medium text-brand-dark";
+
+/** "$7,950,000" for whole dollars; "" for nothing typed. */
+export const dollars = (n: number | null | undefined) =>
+  n === null || n === undefined || Number.isNaN(n) ? "" : `$${Math.round(n).toLocaleString("en-US")}`;
+
+/**
+ * V6 (page 16, screen fix 1): a salary field. Opens the number keypad and
+ * shows "$7,950,000" as the owner types. While it has focus it keeps what he
+ * typed (even an empty field), so the screen refilling the years can't
+ * overwrite it mid-typing: that is what reset Average per year to a single
+ * digit on phones. The value is sent up on every keystroke; an empty field
+ * sends nothing.
+ */
+export function MoneyInput({
+  value,
+  onChange,
+  className = "",
+  placeholder,
+  ariaLabel,
+  disabled,
+}: {
+  value: number | null;
+  onChange: (value: number) => void;
+  className?: string;
+  placeholder?: string;
+  ariaLabel?: string;
+  disabled?: boolean;
+}) {
+  const [focused, setFocused] = useState(false);
+  const [text, setText] = useState(dollars(value));
+  // Follow the value from outside only while he isn't typing in it.
+  useEffect(() => {
+    if (!focused) setText(dollars(value));
+  }, [value, focused]);
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      aria-label={ariaLabel}
+      placeholder={placeholder}
+      disabled={disabled}
+      className={`${input} ${className}`}
+      value={text}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        setText(dollars(value));
+      }}
+      onChange={(e) => {
+        const digits = e.target.value.replace(/[^\d]/g, "").replace(/^0+(?=\d)/, "");
+        setText(digits ? dollars(Number(digits)) : "");
+        if (digits) onChange(Number(digits));
+      }}
+    />
+  );
+}
+
+/**
+ * V6 (page 16, screen fix 3): the team's earlier offers to this player in
+ * this free agency (or season, for extensions), newest first. Closed by
+ * default.
+ */
+export function PreviousOffersPanel({ offers }: { offers: PreviousOffer[] | undefined }) {
+  const [open, setOpen] = useState(false);
+  if (!offers || offers.length === 0) return null;
+  return (
+    <div className="rounded-xl border border-brand-border">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm font-semibold text-brand-dark"
+        aria-expanded={open}
+      >
+        <span>Previous offers ({offers.length})</span>
+        {open ? <FiChevronDown className="h-4 w-4" /> : <FiChevronRight className="h-4 w-4" />}
+      </button>
+      {open ? (
+        <ul className="divide-y divide-brand-border border-t border-brand-border text-xs">
+          {offers.map((o, i) => (
+            <li key={`${o.at}-${i}`} className="space-y-0.5 px-4 py-2">
+              <div className="flex flex-wrap justify-between gap-2">
+                <span className="text-brand-muted">{dateTime(o.at)}</span>
+                <span className="font-semibold text-brand-dark">
+                  {o.years} yr{o.years === 1 ? "" : "s"} · {fullMoney(o.average)} / yr
+                </span>
+              </div>
+              <div className="flex flex-wrap justify-between gap-2">
+                <span className="text-brand-muted">
+                  {o.playerOption ? "Player option" : o.teamOption ? "Team option" : "No option"}
+                  {o.final ? " · sealed final" : ""}
+                </span>
+                <span className="text-brand-dark">{o.reply}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
 
 export function salaryLine(salaries: number[], playerOption?: boolean, teamOption?: boolean) {
   const years = salaries.length;

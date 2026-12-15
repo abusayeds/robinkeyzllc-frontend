@@ -19,12 +19,15 @@ import { useTeamRosterQuery } from "@/lib/store/api/endpoints/rosterApi";
 import {
   ErrorBanner,
   Modal,
+  MoneyInput,
   Notice,
+  PreviousOffersPanel,
   averageOf,
   btn,
   dateTime,
   errorStatus,
   errorText,
+  fieldLabel,
   fillByShape,
   fromYear1,
   input,
@@ -84,7 +87,6 @@ export default function OfferScreen({
   const [shape, setShape] = useState<Shape>("flat");
   const [changePct, setChangePct] = useState(0);
   const [salaries, setSalaries] = useState<number[]>([]);
-  const [avgText, setAvgText] = useState("");
   const [playerOption, setPlayerOption] = useState(false);
   const [teamOption, setTeamOption] = useState(false);
   const [guaranteed, setGuaranteed] = useState<number[]>([]);
@@ -95,6 +97,7 @@ export default function OfferScreen({
   const [pkg, setPkg] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [switchWarning, setSwitchWarning] = useState<string | null>(null);
+  const [lastCheck, setLastCheck] = useState<OfferPreview | undefined>(undefined);
 
   const signAndTrade = funding === "signAndTrade";
   const { data: roster } = useTeamRosterQuery({ leagueId, teamId }, { skip: !open || !signAndTrade });
@@ -114,8 +117,7 @@ export default function OfferScreen({
     setYears(s.length);
     setShape(base ? "custom" : f.shape);
     setChangePct(base ? 0 : f.changePct);
-    setAvgText(String(Math.round(averageOf(s))));
-    setPlayerOption(base?.playerOption ?? f.playerOption);
+    setPlayerOption(s.length > 1 && (base?.playerOption ?? f.playerOption));
     setTeamOption(base?.teamOption ?? false);
     setGuaranteed(s.map(() => 0));
     setGroupChoice(base?.groupId ? String(base.groupId) : "none");
@@ -124,7 +126,10 @@ export default function OfferScreen({
   }, [screen]);
 
   useEffect(() => {
-    if (!open) filledFor.current = null;
+    if (!open) {
+      filledFor.current = null;
+      setLastCheck(undefined);
+    }
   }, [open]);
 
   const offer: OfferInput | null = useMemo(() => {
@@ -157,7 +162,13 @@ export default function OfferScreen({
     return () => clearTimeout(t);
   }, [offer, preview, leagueId, teamId]);
 
-  const p: OfferPreview | undefined = checked;
+  // V6 (screen fix 4): a mutation's data empties while the next check runs,
+  // which made the live check and Cap impact vanish and the page jump on
+  // every change. Keep the last answer on screen until the new one lands.
+  useEffect(() => {
+    if (checked) setLastCheck(checked);
+  }, [checked]);
+  const p: OfferPreview | undefined = checked ?? lastCheck;
   const legalPcts = p?.legalChangePcts ?? screen?.legalChangePcts ?? [0];
   const rules = p?.rules ?? screen?.rules;
 
@@ -168,20 +179,38 @@ export default function OfferScreen({
     if (sh === "custom") setShape("flat");
   };
 
-  const onAverage = (text: string) => {
-    setAvgText(text);
-    const v = Number(text.replace(/[^\d]/g, ""));
+  const onAverage = (v: number) => {
     if (v > 0) refill(v);
   };
 
   // §20: changing the years refills to what he'd need at that length,
   // keeping the shape, capped by his max and the funding source.
   const [capNote, setCapNote] = useState<string | null>(null);
+  const minimumDeal = funding === "minimum" || contractType === "veteranMinimum";
   const onYears = (n: number) => {
     setYears(n);
+    // V6: no options or shape on a 1-year deal.
+    if (n === 1) {
+      setPlayerOption(false);
+      setTeamOption(false);
+    }
+    // A minimum deal pays the scale for his years of service, year by year:
+    // ask the server for those amounts rather than spreading an average.
+    if (minimumDeal && screen) {
+      const first = Array.from({ length: n }, () => screen.player.minSalary);
+      setSalaries(first);
+      setGuaranteed(first.map(() => 0));
+      if (offer) {
+        fix({ leagueId, teamId, offer: { ...offer, salaries: first } })
+          .unwrap()
+          .then((r) => setSalaries(r.salaries))
+          .catch(() => undefined);
+      }
+      return;
+    }
     const needed = screen?.player.minimumTrack ? undefined : screen?.neededByYears?.find((x) => x.years === n)?.average;
     if (!needed) {
-      refill(averageOf(salaries) || Number(avgText) || 0, n);
+      refill(averageOf(salaries), n);
       return;
     }
     const sh = shape === "custom" ? "flat" : shape;
@@ -211,17 +240,11 @@ export default function OfferScreen({
     if (shape === "custom") setShape("rising");
   };
 
-  const onYearSalary = (i: number, text: string) => {
-    const v = Number(text.replace(/[^\d]/g, "")) || 0;
+  const onYearSalary = (i: number, v: number) => {
     const next = salaries.map((s, j) => (j === i ? v : s));
     setSalaries(next);
     setShape("custom");
-    setAvgText(String(Math.round(averageOf(next))));
   };
-
-  useEffect(() => {
-    if (shape !== "custom") setAvgText(String(Math.round(averageOf(salaries))));
-  }, [salaries, shape]);
 
   const useMaximum = () => {
     if (!rules) return;
@@ -260,8 +283,13 @@ export default function OfferScreen({
         }).unwrap();
         onSent(`Sign-and-trade for ${screen.player.name} sent to his team for approval.`);
       } else {
-        await send({ leagueId, teamId, offer: { ...offer, ...(confirmSwitchRoute ? { confirmSwitchRoute: true } : {}) } }).unwrap();
-        onSent(`Offer sent to ${screen.player.name}'s agent. He replies in 2–6 hours.`);
+        const r = await send({ leagueId, teamId, offer: { ...offer, ...(confirmSwitchRoute ? { confirmSwitchRoute: true } : {}) } }).unwrap();
+        // V6: no reply timing; an offer below his range is declined right away.
+        onSent(
+          r.status === "declined"
+            ? `${screen.player.name}: ${r.message ?? "Below his asking range: declined automatically."}`
+            : `Offer sent to ${screen.player.name}'s agent.`,
+        );
       }
       setSwitchWarning(null);
       onClose();
@@ -340,7 +368,14 @@ export default function OfferScreen({
                 {screen.player.minimumTrack ? " · minimum track" : ""}
               </p>
               <div className="mt-3 rounded-lg bg-brand-soft p-3">
-                {screen.player.ask !== null ? (
+                {screen.player.minimumTrack ? (
+                  <>
+                    {/* V6: only his minimum and 1–2 years; no range, no years by age. */}
+                    <p className="text-xs text-brand-muted">His minimum</p>
+                    <p className="text-lg font-bold text-brand-dark">{money(screen.player.minSalary)} / yr</p>
+                    <p className="mt-1 text-xs text-brand-dark">1–2 years</p>
+                  </>
+                ) : screen.player.ask !== null ? (
                   <>
                     <p className="text-xs text-brand-muted">His ask</p>
                     <p className="text-lg font-bold text-brand-dark">{money(screen.player.ask)} / yr</p>
@@ -358,12 +393,16 @@ export default function OfferScreen({
                     ) : null}
                   </>
                 )}
-                <p className="mt-1 text-xs text-brand-dark">
-                  Wants: {screen.player.yearsWanted} year{screen.player.yearsWanted === 1 ? "" : "s"}
-                  {screen.player.wantsOption ? ", player option" : ""}
-                </p>
+                {screen.player.minimumTrack ? null : (
+                  <p className="mt-1 text-xs text-brand-dark">
+                    Wants: {screen.player.yearsWanted} year{screen.player.yearsWanted === 1 ? "" : "s"}
+                    {screen.player.wantsOption ? ", player option" : ""}
+                  </p>
+                )}
               </div>
-              <BreakdownCard b={screen.player.breakdown} rank={screen.player.rank} age={screen.player.age} />
+              {screen.player.minimumTrack ? null : (
+                <BreakdownCard b={screen.player.breakdown} rank={screen.player.rank} age={screen.player.age} />
+              )}
             </div>
 
             <div className="rounded-xl border border-brand-border p-4">
@@ -394,6 +433,8 @@ export default function OfferScreen({
                 ) : null}
               </div>
             ) : null}
+
+            <PreviousOffersPanel offers={screen.previousOffers} />
 
             {limits?.barred ? <Notice tone="red">He won’t negotiate with your team again this free agency.</Notice> : null}
             {limits?.burnedBridge ? (
@@ -426,7 +467,7 @@ export default function OfferScreen({
             ) : null}
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-xs text-brand-muted">
+              <label className={fieldLabel}>
                 Funding
                 <select className={input} value={funding} onChange={(e) => setFunding(e.target.value as DfaFunding)}>
                   {screen.fundingOptions.map((o) => (
@@ -435,14 +476,16 @@ export default function OfferScreen({
                       {o.year1Cap !== null && o.available
                         ? o.funding === "capSpace"
                           ? ` (${shortMoney(o.year1Cap)} room)`
-                          : ` (${shortMoney(o.year1Cap)})`
+                          : o.funding === "disabledPlayerException"
+                            ? ` (${shortMoney(o.year1Cap)} left)`
+                            : ` (${shortMoney(o.year1Cap)})`
                         : ""}
                       {!o.available && o.why ? ` — ${o.why}` : ""}
                     </option>
                   ))}
                 </select>
               </label>
-              <label className="text-xs text-brand-muted">
+              <label className={fieldLabel}>
                 Contract type
                 <select
                   className={input}
@@ -494,21 +537,27 @@ export default function OfferScreen({
             ) : null}
 
             <div className="grid gap-3 sm:grid-cols-3">
-              <label className="text-xs text-brand-muted">
+              <label className={fieldLabel}>
                 Years
                 <select className={input} value={years} onChange={(e) => onYears(Number(e.target.value))}>
                   {Array.from(
-                    { length: (rules?.maxYears ?? 5) - (rules?.minYears ?? 1) + 1 },
+                    {
+                      length:
+                        (screen.player.minimumTrack ? Math.min(2, rules?.maxYears ?? 2) : (rules?.maxYears ?? 5)) -
+                        (rules?.minYears ?? 1) +
+                        1,
+                    },
                     (_, i) => (rules?.minYears ?? 1) + i,
                   ).map((n) => (
                     <option key={n} value={n}>
                       {n} year{n === 1 ? "" : "s"}
-                      {n === screen.player.yearsWanted ? " (wanted)" : ""}
+                      {n === screen.player.yearsWanted && !screen.player.minimumTrack ? " (wanted)" : ""}
                     </option>
                   ))}
                 </select>
               </label>
-              <div className="text-xs text-brand-muted sm:col-span-2">
+              {years > 1 ? (
+              <div className={`${fieldLabel} sm:col-span-2`}>
                 Shape
                 <div className="mt-0.5 flex gap-1">
                   {SHAPES.map((s) => (
@@ -519,14 +568,14 @@ export default function OfferScreen({
                       className={`flex-1 rounded-lg border px-2 py-2 text-sm ${
                         shape === s.key
                           ? "border-brand-cta bg-brand-cta/10 font-semibold text-brand-dark"
-                          : "border-brand-border text-brand-muted"
+                          : "border-brand-border text-brand-dark"
                       }`}
                     >
                       {s.label}
                     </button>
                   ))}
                   <select
-                    className="rounded-lg border border-brand-border px-2 text-sm"
+                    className="rounded-lg border border-brand-border bg-white px-2 text-sm text-brand-dark disabled:bg-brand-soft disabled:text-brand-muted"
                     value={changePct}
                     disabled={shape === "flat"}
                     onChange={(e) => onPct(Number(e.target.value))}
@@ -539,39 +588,49 @@ export default function OfferScreen({
                     ))}
                   </select>
                 </div>
-                {shape === "custom" ? <p className="mt-1 text-[11px]">Custom: edited by year.</p> : null}
+                {shape === "custom" ? <p className="mt-1 text-[11px] font-normal text-brand-muted">Custom: edited by year.</p> : null}
               </div>
+              ) : null}
             </div>
 
             <div className="rounded-xl border border-brand-border p-3">
-              <label className="text-xs text-brand-muted">
+              <label className={fieldLabel}>
                 Average per year
-                <input className={`${input} text-base font-semibold`} value={avgText} onChange={(e) => onAverage(e.target.value)} />
+                <MoneyInput
+                  className="text-base font-semibold"
+                  value={salaries.length ? Math.round(averageOf(salaries)) : null}
+                  onChange={onAverage}
+                  ariaLabel="Average per year"
+                />
               </label>
+              {minimumDeal ? null : (
               <div className="mt-2 flex flex-wrap gap-2">
                 <button type="button" className={btn.small} onClick={useMaximum}>
                   Use maximum
                 </button>
-                {p?.topOfRange ? (
+                {p?.topOfRange && !screen.player.minimumTrack ? (
                   <button type="button" className={btn.small} onClick={topOfRange}>
                     Top of range
                   </button>
                 ) : null}
               </div>
+              )}
               <div className="mt-3 space-y-1.5">
                 {salaries.map((s, i) => (
                   <div key={i} className="flex items-center gap-2">
-                    <span className="w-20 text-xs text-brand-muted">{seasonLabel(screen.seasonStartYear + i)}</span>
-                    <input className={input} value={String(s)} onChange={(e) => onYearSalary(i, e.target.value)} />
+                    <span className="w-20 shrink-0 text-xs font-medium text-brand-dark">{seasonLabel(screen.seasonStartYear + i)}</span>
+                    <MoneyInput
+                      value={s}
+                      onChange={(v) => onYearSalary(i, v)}
+                      ariaLabel={`${seasonLabel(screen.seasonStartYear + i)} salary`}
+                    />
                     {contractType === "partiallyGuaranteed" ? (
-                      <input
-                        className={`${input} w-36`}
+                      <MoneyInput
+                        className="w-36"
                         placeholder="Guaranteed"
-                        value={guaranteed[i] ? String(guaranteed[i]) : ""}
-                        onChange={(e) => {
-                          const v = Number(e.target.value.replace(/[^\d]/g, "")) || 0;
-                          setGuaranteed((g) => salaries.map((_, j) => (j === i ? v : (g[j] ?? 0))));
-                        }}
+                        value={guaranteed[i] ? guaranteed[i] : null}
+                        onChange={(v) => setGuaranteed((g) => salaries.map((_, j) => (j === i ? v : (g[j] ?? 0))))}
+                        ariaLabel={`${seasonLabel(screen.seasonStartYear + i)} guaranteed`}
                       />
                     ) : null}
                   </div>
@@ -580,9 +639,17 @@ export default function OfferScreen({
               <p className="mt-2 text-sm text-brand-dark">
                 Total <span className="font-semibold">{money(total)}</span> · average {money(average)} / yr
               </p>
+              {p?.capImpact?.prorated && p.capImpact.prorated.amount !== salaries[0] ? (
+                <p className="mt-0.5 text-sm text-brand-dark">
+                  Prorated {seasonLabel(p.capImpact.prorated.seasonStartYear)} cap hit:{" "}
+                  <span className="font-semibold">{money(p.capImpact.prorated.amount)}</span>
+                </p>
+              ) : null}
             </div>
 
             <div className="flex flex-wrap gap-4 text-sm text-brand-dark">
+              {years > 1 ? (
+              <>
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
@@ -605,6 +672,8 @@ export default function OfferScreen({
                 />
                 Team option (final year)
               </label>
+              </>
+              ) : null}
               {limits?.finalAvailable ? (
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={isFinal} onChange={(e) => setIsFinal(e.target.checked)} />
@@ -615,7 +684,7 @@ export default function OfferScreen({
 
             {!signAndTrade && screen.kind === "freeAgency" ? (
               <div className="rounded-xl border border-brand-border p-3 text-sm">
-                <label className="text-xs text-brand-muted">
+                <label className={fieldLabel}>
                   Either/or group (up to 3 players on one funding source; only the largest Year 1 is held)
                   <select className={input} value={groupChoice} onChange={(e) => setGroupChoice(e.target.value)}>
                     <option value="none">Not in a group</option>

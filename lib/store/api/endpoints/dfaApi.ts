@@ -167,7 +167,35 @@ export type BoardPlayer = {
   myOffer: OwnOffer | null;
 };
 
-export type Board = { status: DfaStatus; players: BoardPlayer[] };
+/** V6: the team's money on the free agency page, as the Trade Center card shows it. */
+export type TeamFinances = {
+  teamId: number;
+  name: string;
+  abbr: string;
+  logo: string | null;
+  tier: string;
+  tierLabel: string;
+  payroll: number;
+  capSpace: number;
+  /** Room under each line; negative means over it. */
+  lines: { label: string; limit: number; room: number }[];
+  roster: { count: number; max: number };
+  twoWay: { count: number; max: number };
+  hardCap: { apron: string; amount: number } | null;
+};
+
+export type Board = { status: DfaStatus; teamFinances: TeamFinances | null; players: BoardPlayer[] };
+
+/** V6: one of the team's earlier offers to this player, with his reply. */
+export type PreviousOffer = {
+  at: string;
+  final: boolean;
+  years: number;
+  average: number;
+  playerOption: boolean;
+  teamOption: boolean;
+  reply: string;
+};
 
 export type MyOffer = OwnOffer & {
   isSignAndTrade: boolean;
@@ -212,6 +240,8 @@ export type CapImpact = {
   hardCap: { amount: number; apron: string } | null;
   /** Funding source, the hard cap it buys, in-season proration, extensions. */
   notes?: string[];
+  /** V6: in-season, Year 1's prorated cap hit, shown under the salaries. */
+  prorated?: { seasonStartYear: number; amount: number } | null;
 };
 
 export type GroupLite = {
@@ -285,6 +315,7 @@ export type OfferScreen = {
     barred: boolean;
   };
   myOffer: OwnOffer | null;
+  previousOffers?: PreviousOffer[];
   groups: GroupLite[];
   checklist: { label: string; ok: boolean }[];
 };
@@ -509,6 +540,7 @@ export type ExtensionScreen =
       fill: { salaries: number[]; shape: Shape; changePct: number; playerOption: boolean; note: string | null };
       note: string;
       lastOffer: OwnOffer | null;
+      previousOffers?: PreviousOffer[];
     };
 
 export type ExtensionInput = { salaries: number[]; playerOption?: boolean; teamOption?: boolean };
