@@ -761,7 +761,7 @@ function BreakdownCard({
   rank,
   age,
 }: {
-  b: { marketValue: number; basis: string | null; agePct: number; temperaturePct: number; interestBumpPct: number; dropsApplied: number };
+  b: { marketValue: number; basis: string | null; askUsesPreviousSeason?: boolean; agePct: number; temperaturePct: number; interestBumpPct: number; dropsApplied: number };
   rank: number | null;
   age: number;
 }) {
@@ -772,10 +772,16 @@ function BreakdownCard({
         <span className="text-brand-muted">Market value{b.basis ? ` (${b.basis})` : rank ? ` (rank ${rank})` : ""}</span>
         <span className="font-medium text-brand-dark">{money(b.marketValue)}</span>
       </div>
-      <div className="flex justify-between">
-        <span className="text-brand-muted">Age {age}</span>
-        <span className="font-medium text-brand-dark">{pct(b.agePct)}</span>
-      </div>
+      {b.askUsesPreviousSeason ? (
+        <p className="text-amber-700">Ask based on previous season</p>
+      ) : null}
+      {/* V6: age sets only the years he wants, so it no longer moves the price. */}
+      {b.agePct ? (
+        <div className="flex justify-between">
+          <span className="text-brand-muted">Age {age}</span>
+          <span className="font-medium text-brand-dark">{pct(b.agePct)}</span>
+        </div>
+      ) : null}
       {b.temperaturePct ? (
         <div className="flex justify-between">
           <span className="text-brand-muted">{b.temperaturePct > 0 ? "Hot" : "Cold"} market</span>

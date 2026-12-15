@@ -293,12 +293,6 @@ export const adminNav: NavSection[] = [
         href: "/platform/birthdates",
         icon: TbCake,
       },
-      // Dynamic Free Agency prices every player from these ranks.
-      {
-        label: "Player Rankings",
-        href: "/platform/rankings",
-        icon: TbListNumbers,
-      },
       // V6: the settings behind Avora's nightly rankings.
       {
         label: "Avora Rankings",
@@ -380,8 +374,6 @@ export const pageSubtitles: Record<string, string> = {
     "Load the global contract database Startup Draft reads when a player is picked.",
   "/platform/birthdates":
     "Load player birthdates and years of service from a CSV. The NBA data feed carries neither.",
-  "/platform/rankings":
-    "Import the player rankings Dynamic Free Agency prices every player from.",
   "/platform/avora-rankings":
     "The settings behind Avora's nightly player rankings and the contract pay curve.",
   "/platform/player-agent":
@@ -421,7 +413,6 @@ export const pageTitles: Record<string, string> = {
   "/platform/salary-cap": "Salary Cap Settings",
   "/platform/contracts": "Player Contracts",
   "/platform/birthdates": "Player Birthdates & Experience",
-  "/platform/rankings": "Player Rankings",
   "/platform/avora-rankings": "Avora Rankings",
   "/platform/player-agent": "Player Agent",
   "/platform/nba-data": "NBA Data Sync",

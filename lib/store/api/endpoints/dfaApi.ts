@@ -141,6 +141,9 @@ export type OwnOffer = {
 export type Breakdown = {
   marketValue: number;
   basis: string | null;
+  /** V6: the ask leaves out this season (under 15 games when priced). */
+  askUsesPreviousSeason?: boolean;
+  /** Always 0 since V6 (age sets years only); older snapshots may differ. */
   agePct: number;
   temperaturePct: number;
   interestBumpPct: number;
@@ -527,6 +530,7 @@ export type ExtensionScreen =
       window: unknown;
       rank: number | null;
       ask: number;
+      askUsesPreviousSeason?: boolean;
       yearsWanted: number;
       wantsOption: boolean;
       limit: number;

@@ -411,10 +411,16 @@ function BoardRow({
                 <span className="text-brand-muted">Market value{p.breakdown.basis ? ` (${p.breakdown.basis})` : ""}</span>
                 <span className="font-medium">{money(p.breakdown.marketValue)}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-brand-muted">Age {p.age}</span>
-                <span className="font-medium">{pct(p.breakdown.agePct)}</span>
-              </div>
+              {p.breakdown.askUsesPreviousSeason ? (
+                <p className="text-amber-700">Ask based on previous season</p>
+              ) : null}
+              {/* V6: age sets only the years he wants, so it no longer moves the price. */}
+              {p.breakdown.agePct ? (
+                <div className="flex justify-between">
+                  <span className="text-brand-muted">Age {p.age}</span>
+                  <span className="font-medium">{pct(p.breakdown.agePct)}</span>
+                </div>
+              ) : null}
               {p.breakdown.temperaturePct ? (
                 <div className="flex justify-between">
                   <span className="text-brand-muted">{p.breakdown.temperaturePct > 0 ? "Hot" : "Cold"} market</span>

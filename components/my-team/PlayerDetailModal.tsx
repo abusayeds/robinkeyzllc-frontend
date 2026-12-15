@@ -8,6 +8,10 @@ import {
   type PlayerContract,
   type PlayerGameLogRow,
 } from "@/lib/store/api/endpoints/playerApi";
+import {
+  AVORA_CATEGORIES,
+  useAvoraPlayerQuery,
+} from "@/lib/store/api/endpoints/rankingsApi";
 import { SLOT_LABEL, STATUS_LABEL } from "@/lib/store/api/endpoints/rosterApi";
 import { useModalShell } from "@/lib/useModalShell";
 
@@ -91,8 +95,14 @@ export default function PlayerDetailModal({
     { leagueId: leagueId as number, playerId: playerId as number },
     { skip: playerId === null || !leagueId },
   );
+  // Avora's own rank and category scores. Global, so it needs no league.
+  const { data: avora } = useAvoraPlayerQuery(
+    { playerId: playerId as number },
+    { skip: playerId === null },
+  );
 
   if (playerId === null) return null;
+  const shown = avora?.shown ?? null;
 
   const player = data?.player ?? null;
   const contract = data?.contract ?? null;
@@ -120,6 +130,8 @@ export default function PlayerDetailModal({
           }`,
     ],
     ["DRAFT", dash(player?.draftInfo)],
+    // One rank only: Live Rank in season, the locked rank in the offseason.
+    ["AVORA RANK", shown?.rank ? `#${shown.rank}` : "—"],
     [
       "CONTRACT",
       contract
@@ -278,6 +290,52 @@ export default function PlayerDetailModal({
                         </span>
                       </span>
                     ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.08em] text-brand-muted">
+                  Avora Category Scores
+                  {shown
+                    ? ` (${seasonLabel(shown.season)}${shown.mode === "locked" ? ", final" : ""})`
+                    : ""}
+                </p>
+                {!shown ? (
+                  <p className="text-xs text-brand-muted">
+                    Avora has not scored this player yet.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-x-5 gap-y-1">
+                    {AVORA_CATEGORIES.map(({ key, label }) => {
+                      const z = shown.categories[key];
+                      return (
+                        <span key={key} className="text-center">
+                          <span
+                            className={`block text-lg font-bold ${
+                              z === null
+                                ? "text-brand-muted"
+                                : z >= 0
+                                  ? "text-emerald-600"
+                                  : "text-red-600"
+                            }`}
+                          >
+                            {z === null ? "—" : `${z > 0 ? "+" : ""}${z.toFixed(2)}`}
+                          </span>
+                          <span className="text-[10px] font-semibold uppercase text-brand-muted">
+                            {label}
+                          </span>
+                        </span>
+                      );
+                    })}
+                    <span className="text-center">
+                      <span className="block text-lg font-bold text-brand-dark">
+                        {shown.score === null ? "—" : shown.score.toFixed(2)}
+                      </span>
+                      <span className="text-[10px] font-semibold uppercase text-brand-muted">
+                        Total
+                      </span>
+                    </span>
                   </div>
                 )}
               </div>

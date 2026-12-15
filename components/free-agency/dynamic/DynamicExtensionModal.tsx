@@ -188,6 +188,9 @@ export default function DynamicExtensionModal({
               Wants {data.yearsWanted} year{data.yearsWanted === 1 ? "" : "s"}
               {data.wantsOption ? ", player option" : ""} · Rank {data.rank ?? "unranked"}
             </p>
+            {data.askUsesPreviousSeason ? (
+              <p className="mt-1 text-xs text-amber-700">Ask based on previous season</p>
+            ) : null}
             <p className="mt-1 text-xs text-brand-muted">
               Year 1 limit {money(data.limit)} ({data.limitRule})
             </p>

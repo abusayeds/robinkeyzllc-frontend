@@ -8,13 +8,16 @@ type Json = number | string | boolean | null | Json[] | { [k: string]: Json };
 
 const SECTION_LABEL: Record<string, string> = {
   temperature: "Market temperature (§3)",
-  age: "Age adjustments (§3)",
   hidden: "Hidden values (§4)",
   odds: "Motivation odds (§4)",
   scoring: "Offer scoring (§6)",
   leakRealPct: "Leaks: % real (§14)",
   rangeWidthPct: "Asking range width, % of ask",
 };
+
+// V6: age sets only the years a player wants, so the age price bands no
+// longer apply and are not shown (the server keeps the stored values).
+const HIDDEN_SECTIONS = new Set(["age"]);
 
 /** "hotRatio" → "Hot ratio". */
 const label = (key: string) =>
@@ -99,7 +102,7 @@ export default function AgentTuningEditor({ tuning }: { tuning: Record<string, J
         them. Players already on a market keep the hidden values they were given.
       </p>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        {Object.entries(draft).map(([k, v]) => (
+        {Object.entries(draft).filter(([k]) => !HIDDEN_SECTIONS.has(k)).map(([k, v]) => (
           <div key={k} className="rounded-lg border border-brand-border p-3">
             <p className="mb-2 text-sm font-semibold text-brand-dark">{label(k)}</p>
             {render(v, [k])}

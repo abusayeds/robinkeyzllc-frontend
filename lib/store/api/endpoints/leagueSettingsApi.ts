@@ -1,5 +1,6 @@
 import { baseApi, unwrap } from "../baseApi";
 import type { ApiResponse } from "../types";
+import type { BlendPreset } from "./rankingsApi";
 import type { ApiLeagueRole, LeagueVisibility } from "./leagueApi";
 
 export type LeagueSetupMode = "startup" | "import";
@@ -126,6 +127,12 @@ export type LeagueSettings = {
   /** Dynamic FA: free agency closes when the playoffs start, or at the trade deadline. */
   faCloses?: "playoffsStart" | "tradeDeadline";
   trading: TradingRules;
+  /** V6 Phase 2: how the Avora ask blends seasons. */
+  seasonBlendPreset?: BlendPreset;
+  /** NBA-style plus whatever the Super Admin switched on. */
+  seasonBlendPresetOptions?: BlendPreset[];
+  /** The preset this season's market locked at the own window, if it has. */
+  seasonBlendPresetLocked?: BlendPreset | null;
   salaryCap: number;
   /** Article 2 — the rate future league years are projected at, per cent. */
   capGrowthPct: number;
@@ -155,6 +162,7 @@ export type LeagueSettingsPatch = Partial<
     freeAgencyStyle: FreeAgencyStyle;
     moratoriumHours: 48 | 72;
     faCloses: "playoffsStart" | "tradeDeadline";
+    seasonBlendPreset: BlendPreset;
     salaryCap: number;
     capGrowthPct: number;
     minPlayerSalary: number;

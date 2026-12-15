@@ -15,6 +15,14 @@ import NumberField from "@/components/ui/NumberField";
 import Toggle from "@/components/ui/Toggle";
 import StandingsEditor from "@/components/commissioner/StandingsEditor";
 import DpeRequestsSection from "@/components/commissioner/DpeRequests";
+import type { BlendPreset } from "@/lib/store/api/endpoints/rankingsApi";
+
+// V6 Phase 2: how the Avora ask blends this season with past seasons.
+const BLEND_PRESET_LABEL: Record<BlendPreset, string> = {
+  nbaStyle: "NBA-style (70/20/10)",
+  balanced: "Balanced (60/25/15)",
+  conservative: "Conservative (50/30/20)",
+};
 import {
   FREE_AGENCY_LABEL,
   SETUP_MODE_BODY,
@@ -92,6 +100,7 @@ type Draft = {
   freeAgencyStyle: FreeAgencyStyle;
   moratoriumHours: 48 | 72;
   faCloses: "playoffsStart" | "tradeDeadline";
+  seasonBlendPreset: BlendPreset;
   trading: TradingRules;
   /** Article 2 — the rate future league years are projected at. */
   capGrowthPct: number;
@@ -127,8 +136,10 @@ function Row({
   control: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-6 px-5 py-4">
-      <div className="min-w-0">
+    // Wraps on a narrow screen, so a wide control (a select) drops under the
+    // text instead of squeezing it; a small toggle stays beside it.
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
+      <div className="min-w-0 flex-1 basis-56">
         <p className="text-sm font-semibold text-brand-dark">{label}</p>
         <p className="mt-0.5 text-xs text-brand-muted">{hint}</p>
       </div>
@@ -149,6 +160,7 @@ function toDraft(settings: LeagueSettings, name: string, logo: string | null, is
     freeAgencyStyle: settings.freeAgencyStyle,
     moratoriumHours: settings.moratoriumHours ?? 72,
     faCloses: settings.faCloses ?? "playoffsStart",
+    seasonBlendPreset: settings.seasonBlendPreset ?? "nbaStyle",
     trading: { ...settings.trading },
     capGrowthPct: settings.capGrowthPct,
   };
@@ -507,6 +519,9 @@ export default function CommissionerSettingsPage() {
     }
     if (form.faCloses !== saved.faCloses) {
       settingsPatch.faCloses = form.faCloses;
+    }
+    if (form.seasonBlendPreset !== saved.seasonBlendPreset) {
+      settingsPatch.seasonBlendPreset = form.seasonBlendPreset;
     }
     if (form.importDeadline !== saved.importDeadline) {
       // "Editable until Dec 15" includes Dec 15, so the deadline is the end
@@ -928,6 +943,28 @@ export default function CommissionerSettingsPage() {
                 >
                   <option value="playoffsStart">When the fantasy playoffs start</option>
                   <option value="tradeDeadline">At the trade deadline</option>
+                </select>
+              }
+            />
+            <Row
+              label="Season blend"
+              hint={
+                settings?.seasonBlendPresetLocked
+                  ? `How a player's ask weighs this season against past seasons. This season's market is locked to ${BLEND_PRESET_LABEL[settings.seasonBlendPresetLocked]}; a change applies from next season.`
+                  : "How a player's ask weighs this season against past seasons. Locked when the own-team window opens."
+              }
+              control={
+                <select
+                  disabled={!canEdit}
+                  value={form.seasonBlendPreset}
+                  onChange={(e) => set("seasonBlendPreset", e.target.value as BlendPreset)}
+                  className="rounded-lg border border-brand-border px-3 py-1.5 text-sm text-brand-dark outline-none focus:border-brand-cta"
+                >
+                  {(settings?.seasonBlendPresetOptions ?? ["nbaStyle"]).map((preset) => (
+                    <option key={preset} value={preset}>
+                      {BLEND_PRESET_LABEL[preset]}
+                    </option>
+                  ))}
                 </select>
               }
             />
