@@ -15,6 +15,7 @@ import {
 import { Card, CardHeader } from "@/components/ui/Card";
 import TeamLogo from "@/components/ui/TeamLogo";
 import StandingsModal from "./StandingsModal";
+import NotificationsCard from "@/components/notifications/NotificationsCard";
 import {
   PHASE_COLOR,
   PHASE_LABEL,
@@ -484,6 +485,7 @@ export default function DashboardPage() {
             </div>
           )}
         </Card>
+        <NotificationsCard leagueId={leagueId} />
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

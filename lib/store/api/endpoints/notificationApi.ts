@@ -53,6 +53,13 @@ export const notificationApi = baseApi.injectEndpoints({
       providesTags: ["Notifications"],
     }),
 
+    // V6: unread counts per league (null = not tied to a league).
+    unreadByLeague: builder.query<{ leagueId: number | null; unread: number }[], void>({
+      query: () => ({ url: "/notifications/unread-by-league" }),
+      transformResponse: (r: ApiResponse<{ leagueId: number | null; unread: number }[]>) => unwrap(r),
+      providesTags: ["Notifications"],
+    }),
+
     markNotificationRead: builder.mutation<AppNotification, number>({
       query: (id) => ({ url: `/notifications/${id}/read`, method: "PATCH" }),
       transformResponse: (r: ApiResponse<AppNotification>) => unwrap(r),
@@ -77,6 +84,7 @@ export const notificationApi = baseApi.injectEndpoints({
 export const {
   useNotificationsQuery,
   useUnreadNotificationCountQuery,
+  useUnreadByLeagueQuery,
   useMarkNotificationReadMutation,
   useMarkAllNotificationsReadMutation,
 } = notificationApi;

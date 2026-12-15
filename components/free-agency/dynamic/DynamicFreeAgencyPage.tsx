@@ -65,6 +65,17 @@ export default function DynamicFreeAgencyPage({
     const id = Number(params.get("player")) || null;
     if (id && myTeamId) setOfferFor(id);
   }, [params, myTeamId]);
+  // V6: notifications open the tab they are about (?tab=my-offers, accepted, groups).
+  useEffect(() => {
+    const t = params.get("tab");
+    const pick: Record<string, Tab> = {
+      "my-offers": "My Offers",
+      accepted: "Accepted Offers",
+      groups: "Groups",
+      signed: "Signed Players",
+    };
+    if (t && pick[t]) setTab(pick[t]);
+  }, [params]);
 
   const players = useMemo(() => {
     const needle = search.trim().toLowerCase();

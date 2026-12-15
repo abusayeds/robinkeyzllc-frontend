@@ -421,6 +421,7 @@ export const pageTitles: Record<string, string> = {
   "/league/standings": "Standings",
   "/league/teams": "Teams",
   "/league/rankings": "Player Rankings",
+  "/notifications": "Notifications",
   "/league/schedule": "Schedule",
   "/league/news": "League News",
   "/league/transactions": "Transactions",

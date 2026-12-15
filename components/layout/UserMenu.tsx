@@ -25,6 +25,7 @@ import { endSession } from "@/lib/store/session";
 import {
   managesLeague,
   useMyLeaguesQuery,
+  useUnreadByLeagueQuery,
   type ApiLeague,
 } from "@/lib/store/api";
 import TeamLogo from "@/components/ui/TeamLogo";
@@ -58,6 +59,8 @@ export default function UserMenu() {
 
   const { data: memberships = [], isLoading: leaguesLoading } =
     useMyLeaguesQuery(undefined, { skip: !open });
+  // V6: unread notifications per league, next to each league in the switcher.
+  const { data: unreadByLeague = [] } = useUnreadByLeagueQuery(undefined, { skip: !open });
 
   // The league the user is standing in, matched back to the membership so the
   // menu can show its team and role without a second request.
@@ -358,6 +361,7 @@ export default function UserMenu() {
                 ) : (
                   memberships.map((league) => {
                     const active = league.id === activeLeague?.id;
+                    const unread = unreadByLeague.find((u) => u.leagueId === league.id)?.unread ?? 0;
                     return (
                       <li key={league.id}>
                         <button
@@ -374,8 +378,18 @@ export default function UserMenu() {
                             rounded="rounded-full"
                           />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold text-brand-dark">
-                              {league.name}
+                            <span className="flex items-center gap-2">
+                              <span className="truncate text-sm font-semibold text-brand-dark">
+                                {league.name}
+                              </span>
+                              {unread > 0 ? (
+                                <span
+                                  aria-label={`${unread} unread`}
+                                  className="shrink-0 rounded-full bg-brand-cta px-1.5 text-[10px] font-bold text-white"
+                                >
+                                  {unread > 99 ? "99+" : unread}
+                                </span>
+                              ) : null}
                             </span>
                             <span className="block truncate text-[11px] text-brand-muted">
                               {league.team
