@@ -77,6 +77,8 @@ export const dashboardNav: NavSection[] = [
     items: [
       { label: "Standings", href: "/league/standings", icon: TbTrophy },
       { label: "Teams", href: "/league/teams", icon: MdOutlineGroups },
+      // V6: Avora's own player rankings, the same in every league.
+      { label: "Rankings", href: "/league/rankings", icon: TbListNumbers },
       {
         label: "Schedule",
         href: "/league/schedule",
@@ -297,6 +299,12 @@ export const adminNav: NavSection[] = [
         href: "/platform/rankings",
         icon: TbListNumbers,
       },
+      // V6: the settings behind Avora's nightly rankings.
+      {
+        label: "Avora Rankings",
+        href: "/platform/avora-rankings",
+        icon: TbListNumbers,
+      },
       {
         label: "Player Agent",
         href: "/platform/player-agent",
@@ -374,6 +382,8 @@ export const pageSubtitles: Record<string, string> = {
     "Load player birthdates and years of service from a CSV. The NBA data feed carries neither.",
   "/platform/rankings":
     "Import the player rankings Dynamic Free Agency prices every player from.",
+  "/platform/avora-rankings":
+    "The settings behind Avora's nightly player rankings and the contract pay curve.",
   "/platform/player-agent":
     "Tune the numbers the free agency player agent runs on, for every league.",
   "/platform/nba-data":
@@ -412,12 +422,14 @@ export const pageTitles: Record<string, string> = {
   "/platform/contracts": "Player Contracts",
   "/platform/birthdates": "Player Birthdates & Experience",
   "/platform/rankings": "Player Rankings",
+  "/platform/avora-rankings": "Avora Rankings",
   "/platform/player-agent": "Player Agent",
   "/platform/nba-data": "NBA Data Sync",
   "/platform/settings": "Settings",
   "/dashboard": "Dashboard",
   "/league/standings": "Standings",
   "/league/teams": "Teams",
+  "/league/rankings": "Player Rankings",
   "/league/schedule": "Schedule",
   "/league/news": "League News",
   "/league/transactions": "Transactions",
