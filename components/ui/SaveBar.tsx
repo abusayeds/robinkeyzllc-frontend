@@ -44,11 +44,14 @@ export default function SaveBar({
     <span className="text-brand-muted">No changes to save</span>
   );
 
-  // The negative margins cancel the scrolling pane's own padding so the bar
-  // spans edge to edge, and the mobile offset keeps it clear of the fixed
-  // bottom navigation.
+  // The side margins cancel the scrolling pane's padding so the bar spans
+  // edge to edge. A sticky offset is measured inside that padding, and on
+  // phones the pane's bottom padding already clears the fixed bottom
+  // navigation, so the offset and the bottom margin match each other: at the
+  // end of the page the bar sits in its own place and never covers the last
+  // setting (V6, Commissioner item 2).
   return (
-    <div className="sticky bottom-20 z-30 -mx-4 -mb-4 mt-2 border-t border-brand-border bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:-mb-6 sm:px-6 lg:bottom-0 lg:-mx-8 lg:-mb-8 lg:px-8">
+    <div className="sticky -bottom-3 z-30 -mx-4 -mb-3 mt-2 border-t border-brand-border bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-bottom-8 lg:-mx-8 lg:-mb-8 lg:px-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="min-w-0 text-xs font-medium sm:text-sm">{status}</p>
 

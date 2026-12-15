@@ -185,6 +185,17 @@ export default function LeagueOfficePage() {
         tone: "bg-red-500",
       });
     }
+    // V6 (Commissioner item 1): every commissioner task is listed here,
+    // Disabled Player Exception requests included.
+    const dpe = data.attention.pendingDpeRequests ?? 0;
+    if (dpe > 0) {
+      list.push({
+        label: `${dpe} Disabled Player Exception request${dpe === 1 ? "" : "s"} waiting on you`,
+        sub: "Approve or deny them in the Action Center.",
+        href: "/league-office/action-center",
+        tone: "bg-red-500",
+      });
+    }
     if (data.attention.pendingInvites > 0) {
       list.push({
         label: `${data.attention.pendingInvites} invite${data.attention.pendingInvites === 1 ? "" : "s"} awaiting a reply`,
