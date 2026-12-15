@@ -2,17 +2,18 @@ import { baseApi, unwrap } from "../baseApi";
 import type { ApiResponse } from "../types";
 
 /**
- * Seven categories, four sources, nothing written by hand.
+ * Seven categories, three sources, nothing written by hand.
  *
- * Trade / Signing / Waiver / Draft come from the transactions feed, Injury
- * from the nightly balldontlie pull, Commissioner from announcements sent to
- * the league, and League Update from the league calendar.
+ * Trade / Signing / Leak / Waiver / Draft come from the transactions feed,
+ * Commissioner from announcements sent to the league, and League Update from
+ * the league calendar and market updates. V6: injury reports are no longer
+ * in the feed.
  */
 export type NewsCategory =
   | "Trade"
   | "Signing"
+  | "Leak"
   | "Waiver"
-  | "Injury"
   | "Commissioner"
   | "Draft"
   | "League Update";
@@ -112,13 +113,24 @@ export type LeagueNews = {
   league: { id: number; name: string; season: string };
   myTeamId: number | null;
   articles: NewsArticle[];
+  /** V6: more posts past this page ("Load more"). */
+  hasMore?: boolean;
   counts: Partial<Record<NewsCategory, number>>;
 };
 
 export const newsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    leagueNews: builder.query<LeagueNews, { leagueId: number }>({
-      query: ({ leagueId }) => `/leagues/${leagueId}/news`,
+    leagueNews: builder.query<
+      LeagueNews,
+      { leagueId: number; limit?: number; category?: NewsCategory }
+    >({
+      query: ({ leagueId, limit, category }) => ({
+        url: `/leagues/${leagueId}/news`,
+        params: {
+          ...(limit ? { limit } : {}),
+          ...(category ? { category } : {}),
+        },
+      }),
       transformResponse: (r: ApiResponse<LeagueNews>) => unwrap(r),
       // Every source is written by something that already invalidates one of
       // these, so no new tag has to be minted.

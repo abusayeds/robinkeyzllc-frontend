@@ -13,16 +13,15 @@ export const CATEGORY_STYLE: Record<NewsCategory, Style> = {
     border: "border-l-blue-500",
     label: "Signing",
   },
+  Leak: {
+    badge: "bg-violet-100 text-violet-700",
+    border: "border-l-violet-500",
+    label: "Leak",
+  },
   Waiver: {
     badge: "bg-amber-100 text-amber-700",
     border: "border-l-amber-500",
     label: "Waiver",
-  },
-
-  Injury: {
-    badge: "bg-red-100 text-red-700",
-    border: "border-l-red-500",
-    label: "Injury",
   },
   Commissioner: {
     badge: "bg-brand-soft text-brand-forest",
@@ -50,23 +49,26 @@ export const FILTER_TABS = [
   "All News",
   "Trades",
   "Signings",
+  "Leaks",
   "Waivers",
   "Draft",
-  "Injuries",
   "League Updates",
   "Commissioner",
 ] as const;
 
+/** V6: the filter tab's category, sent to the server so paging stays in it. */
+export const FILTER_CATEGORY: Record<string, NewsCategory | undefined> = {
+  "All News": undefined,
+  Trades: "Trade",
+  Signings: "Signing",
+  Leaks: "Leak",
+  Waivers: "Waiver",
+  Draft: "Draft",
+  "League Updates": "League Update",
+  Commissioner: "Commissioner",
+};
+
 export function categoryMatchesFilter(cat: NewsCategory, filter: string) {
   if (filter === "All News") return true;
-  const map: Record<string, NewsCategory> = {
-    Trades: "Trade",
-    Signings: "Signing",
-    Waivers: "Waiver",
-    Draft: "Draft",
-    Injuries: "Injury",
-    "League Updates": "League Update",
-    Commissioner: "Commissioner",
-  };
-  return map[filter] === cat;
+  return FILTER_CATEGORY[filter] === cat;
 }

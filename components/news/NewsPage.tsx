@@ -6,20 +6,24 @@ import { useLeagueNewsQuery } from "@/lib/store/api/endpoints/newsApi";
 import { useAppSelector } from "@/lib/store/hooks";
 import NewsCard from "./NewsCard";
 import NewsSidebar from "./NewsSidebar";
-import { FILTER_TABS, categoryMatchesFilter } from "./category";
+import { FILTER_CATEGORY, FILTER_TABS, categoryMatchesFilter } from "./category";
+
+/** V6 (App fixes, News item 1): every post is kept; load 40 at a time. */
+const PAGE = 40;
 
 export default function NewsPage() {
   const activeLeague = useAppSelector((s) => s.activeLeague.current);
   const leagueId = activeLeague?.id;
 
-  const { data, isLoading } = useLeagueNewsQuery(
-    { leagueId: leagueId as number },
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<string>("All News");
+  const [limit, setLimit] = useState(PAGE);
+  const { data, isLoading, isFetching } = useLeagueNewsQuery(
+    { leagueId: leagueId as number, limit, category: FILTER_CATEGORY[filter] },
     { skip: !leagueId },
   );
 
   const articles = useMemo(() => data?.articles ?? [], [data]);
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<string>("All News");
   const [filterOpen, setFilterOpen] = useState(false);
 
   const filtered = useMemo(
@@ -96,6 +100,7 @@ export default function NewsPage() {
                         type="button"
                         onClick={() => {
                           setFilter(tab);
+                          setLimit(PAGE);
                           setFilterOpen(false);
                         }}
                         className={`block w-full rounded-md px-2.5 py-1.5 text-left text-xs font-semibold transition ${
@@ -116,7 +121,10 @@ export default function NewsPage() {
           {filter !== "All News" ? (
             <button
               type="button"
-              onClick={() => setFilter("All News")}
+              onClick={() => {
+                setFilter("All News");
+                setLimit(PAGE);
+              }}
               className="rounded-full bg-brand-cta/10 px-3 py-1 text-xs font-semibold text-brand-cta-dark"
             >
               {filter} ✕
@@ -130,15 +138,29 @@ export default function NewsPage() {
               </p>
             ) : filtered.length === 0 ? (
               <p className="rounded-xl border border-brand-border bg-white p-8 text-center text-sm text-brand-muted shadow-card">
-                {articles.length === 0
-                  ? "Nothing has happened in this league yet. Trades, signings, injuries and calendar dates show up here."
-                  : "No news matches your filters."}
+                {articles.length === 0 && filter !== "All News"
+                  ? `No ${filter.toLowerCase()} in this league yet.`
+                  : articles.length === 0
+                    ? "Nothing has happened in this league yet. Trades, signings, leaks and calendar dates show up here."
+                    : "No news matches your search."}
               </p>
             ) : (
               filtered.map((article) => (
                 <NewsCard key={article.id} article={article} />
               ))
             )}
+            {data?.hasMore ? (
+              <div className="pt-1 text-center">
+                <button
+                  type="button"
+                  disabled={isFetching}
+                  onClick={() => setLimit((l) => l + PAGE)}
+                  className="rounded-lg border border-brand-border bg-white px-4 py-2 text-sm font-semibold text-brand-dark transition hover:bg-brand-soft disabled:opacity-50"
+                >
+                  {isFetching ? "Loading…" : "Load more"}
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
 

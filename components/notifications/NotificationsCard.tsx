@@ -23,7 +23,7 @@ export default function NotificationsCard({ leagueId }: { leagueId: number }) {
         <h2 className="flex items-center gap-2 text-base font-semibold text-brand-dark">
           Your notifications
           {unread > 0 ? (
-            <span className="rounded-full bg-brand-cta px-2 py-0.5 text-[11px] font-bold text-white">{unread} new</span>
+            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-dark">{unread} new</span>
           ) : null}
         </h2>
         <Link
@@ -39,7 +39,7 @@ export default function NotificationsCard({ leagueId }: { leagueId: number }) {
         <ul className="divide-y divide-brand-border border-t border-brand-border">
           {items.map((n) => (
             <li key={n.id}>
-              <NotificationRow n={n} onOpen={open} compact />
+              <NotificationRow n={n} onOpen={open} dashboard />
             </li>
           ))}
         </ul>

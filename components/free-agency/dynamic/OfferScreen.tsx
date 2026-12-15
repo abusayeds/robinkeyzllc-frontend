@@ -37,7 +37,6 @@ import {
   shortMoney,
   totalOf,
 } from "./shared";
-import CapImpactPanel from "./CapImpactPanel";
 
 const OFFERABLE: DfaContractType[] = [
   "standard",
@@ -256,10 +255,9 @@ export default function OfferScreen({
     if (f === "minimum") {
       setContractType("veteranMinimum");
       setYears(n);
-      if (n === 1) {
-        setPlayerOption(false);
-        setTeamOption(false);
-      }
+      // Options are off on minimum deals (the checkboxes are disabled).
+      setPlayerOption(false);
+      setTeamOption(false);
       fillMinimum(n, f);
       return;
     }
@@ -279,6 +277,8 @@ export default function OfferScreen({
       if (minOpt) setFunding("minimum");
       const n = Math.min(years, 2);
       setYears(n);
+      setPlayerOption(false);
+      setTeamOption(false);
       fillMinimum(n, "minimum");
     }
   };
@@ -290,22 +290,10 @@ export default function OfferScreen({
 
   const onShape = (sh: Exclude<Shape, "custom">) => {
     setShape(sh);
-    const pct = sh === "flat" ? 0 : changePct || Math.min(5, Math.max(...legalPcts));
+    // PDF page 22: Rising 5% and Declining 5%.
+    const pct = sh === "flat" ? 0 : Math.min(5, Math.max(...legalPcts));
     setChangePct(pct);
     layAverage(averageOf(salaries), years, sh, pct);
-  };
-
-  const onPct = (pct: number) => {
-    const sh = shape === "custom" || shape === "flat" ? "rising" : shape;
-    setChangePct(pct);
-    setShape(sh);
-    layAverage(averageOf(salaries), years, sh, pct);
-  };
-
-  const onYearSalary = (i: number, v: number) => {
-    setSalaries(salaries.map((s, j) => (j === i ? v : s)));
-    setShape("custom");
-    setEdited(true);
   };
 
   // V6: his range for these years and options comes from the live check.
@@ -378,21 +366,30 @@ export default function OfferScreen({
   // His range at the chosen years and options (free agency, priced players).
   const range = !own && !screen?.player.minimumTrack ? (p?.rangeAtLength ?? screen?.player.rangeAtLength ?? null) : null;
   const middle = range ? Math.round((range.low + range.high) / 2) : null;
+  const yrs = (n: number) => `${n} year${n === 1 ? "" : "s"}`;
   const status: { tone: "green" | "amber" | "red"; text: string } | null = !screen
     ? null
     : range
       ? average < range.low
-        ? { tone: "red", text: "Below his range: he’ll decline this offer right away." }
+        ? { tone: "red", text: "Below his asking range: this offer will be declined automatically." }
         : average > range.high
-          ? { tone: "amber", text: "Above his range: you’re paying more than he asks." }
-          : { tone: "green", text: `Inside his range for ${years} year${years === 1 ? "" : "s"}.` }
+          ? { tone: "amber", text: `Above his asking range for ${yrs(years)}.` }
+          : { tone: "green", text: `Inside his asking range for ${yrs(years)}.` }
       : p
         ? { tone: p.liveCheck.ok ? "green" : "amber", text: p.liveCheck.text }
         : null;
 
-  // Step 4 numbers: tax room after signing and the hard cap from the source.
+  // Step 4: Year 1's cap hit (prorated in-season), the tax line after signing,
+  // and the hard cap the source buys.
   const firstRow = p?.capImpact?.rows[0];
   const taxRoom = firstRow ? (firstRow.taxRoom ?? firstRow.lines.tax - firstRow.teamTotal) : null;
+  const prorated = p?.capImpact?.prorated ?? null;
+  const proratedPct = prorated && salaries[0] ? Math.round((prorated.amount / salaries[0]) * 100) : null;
+  const hardCapText = option?.hardCap
+    ? `${option.hardCap.apron === "first" ? "First" : "Second"} apron (${HARD_CAP_USED[funding] ?? "exception used"})`
+    : screen?.team.hardCap
+      ? `Already hard-capped at ${shortMoney(screen.team.hardCap.amount)}`
+      : "None";
 
   const sourceReady = !!option && option.available;
   const canSend =
@@ -413,6 +410,7 @@ export default function OfferScreen({
   const snt = screen?.fundingOptions.find((o) => o.funding === "signAndTrade");
   const rangeForWanted =
     screen?.neededByYears?.find((x) => x.years === screen.player.yearsWanted)?.range ?? screen?.player.range ?? null;
+  const shapePct = Math.min(5, Math.max(...legalPcts));
 
   return (
     <Modal
@@ -426,7 +424,7 @@ export default function OfferScreen({
             ? "Own free agent window: only your team can negotiate with him."
             : screen.player.isRestricted && !screen.team.isHome
               ? "Restricted free agent: if he picks your offer it becomes an offer sheet his team can match within 48 hours."
-              : "Your offer is private. Only you see it until he signs."
+              : "Private until he signs."
           : undefined
       }
       footer={
@@ -458,75 +456,38 @@ export default function OfferScreen({
       {loadError ? <ErrorBanner message={errorText(loadError, "This player can’t be offered right now.")} /> : null}
       {screen ? (
         <div className="space-y-4">
-          {/* The player */}
+          {/* The player (PDF page 21): name, rank · age · position, then Asking, Wants, Market. */}
           <div className="rounded-xl border border-brand-border p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-base font-semibold text-brand-dark">{screen.player.name}</p>
-                <p className="text-xs text-brand-muted">
-                  {screen.player.rank ? `Rank ${screen.player.rank}` : "Unranked"} · Age {screen.player.age}
-                  {screen.player.position ? ` · ${screen.player.position}` : ""} · {screen.player.yearsOfService} yrs of
-                  service
-                  {screen.player.isRestricted ? " · RFA" : ""}
-                  {screen.player.minimumTrack ? " · minimum track" : ""}
-                </p>
-              </div>
-              {screen.market.temperature ? (
-                <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                    screen.market.temperature === "hot"
-                      ? "bg-red-50 text-red-700"
-                      : screen.market.temperature === "cold"
-                        ? "bg-sky-50 text-sky-700"
-                        : "bg-brand-soft text-brand-dark"
-                  }`}
-                >
-                  {TEMPERATURE_LABEL[screen.market.temperature]} market
-                  {screen.market.temperaturePct
-                    ? ` (${screen.market.temperaturePct > 0 ? "+" : ""}${screen.market.temperaturePct}%)`
-                    : ""}
-                </span>
-              ) : null}
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <p className="text-base font-semibold text-brand-dark">{screen.player.name}</p>
+              <p className="text-xs text-brand-muted">
+                {screen.player.rank ? `Rank ${screen.player.rank}` : "Unranked"} · Age {screen.player.age}
+                {screen.player.position ? ` · ${screen.player.position}` : ""}
+              </p>
             </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg bg-brand-soft p-3">
-                {screen.player.minimumTrack ? (
-                  <>
-                    {/* V6: only his minimum and 1–2 years; no range, no years by age. */}
-                    <p className="text-xs text-brand-muted">His minimum</p>
-                    <p className="text-lg font-bold text-brand-dark">{money(screen.player.minSalary)} / yr</p>
-                  </>
-                ) : screen.player.ask !== null ? (
-                  <>
-                    <p className="text-xs text-brand-muted">His ask</p>
-                    <p className="text-lg font-bold text-brand-dark">{money(screen.player.ask)} / yr</p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-xs text-brand-muted">
-                      Asking range for {screen.player.yearsWanted} year{screen.player.yearsWanted === 1 ? "" : "s"}
-                    </p>
-                    <p className="text-lg font-bold text-brand-dark">
-                      {money(rangeForWanted?.low)} – {money(rangeForWanted?.high)}
-                    </p>
-                  </>
-                )}
-              </div>
-              <div className="rounded-lg bg-brand-soft p-3">
-                <p className="text-xs text-brand-muted">Years he wants</p>
-                <p className="text-lg font-bold text-brand-dark">
-                  {screen.player.minimumTrack
-                    ? "1–2 years"
-                    : `${screen.player.yearsWanted} year${screen.player.yearsWanted === 1 ? "" : "s"}`}
-                </p>
-                {screen.player.wantsOption && !screen.player.minimumTrack ? (
-                  <p className="text-xs text-brand-dark">With a player option</p>
-                ) : null}
-              </div>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <TopFact
+                label={
+                  screen.player.minimumTrack
+                    ? "His minimum"
+                    : screen.player.ask !== null
+                      ? "His ask"
+                      : `Asking (${screen.player.yearsWanted} yrs)`
+                }
+              >
+                {screen.player.minimumTrack
+                  ? shortMoney(screen.player.minSalary)
+                  : screen.player.ask !== null
+                    ? shortMoney(screen.player.ask)
+                    : rangeText(rangeForWanted, true)}
+              </TopFact>
+              <TopFact label="Wants">
+                {screen.player.minimumTrack ? "1–2 years" : yrs(screen.player.yearsWanted)}
+              </TopFact>
+              <TopFact label="Market">
+                {screen.market.temperature ? TEMPERATURE_LABEL[screen.market.temperature] : "—"}
+              </TopFact>
             </div>
-            {screen.player.minimumTrack ? null : (
-              <BreakdownCard b={screen.player.breakdown} rank={screen.player.rank} age={screen.player.age} />
-            )}
           </div>
 
           {limits?.barred ? <Notice tone="red">He won’t negotiate with your team again this free agency.</Notice> : null}
@@ -570,7 +531,7 @@ export default function OfferScreen({
 
           {/* Step 1 */}
           <Step n={1} title="How you’ll pay him">
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2">
               {cards.map((o) => (
                 <FundingCard
                   key={o.funding}
@@ -581,9 +542,7 @@ export default function OfferScreen({
                 />
               ))}
             </div>
-            <label
-              className={`mt-3 flex items-start gap-2 text-sm ${snt?.available ? "text-brand-dark" : "text-brand-muted"}`}
-            >
+            <label className={`mt-3 flex items-start gap-2 text-sm ${snt?.available ? "text-brand-dark" : "text-brand-muted"}`}>
               <input
                 type="checkbox"
                 className="mt-0.5"
@@ -599,14 +558,7 @@ export default function OfferScreen({
                   }
                 }}
               />
-              <span>
-                Sign-and-trade
-                <span className="block text-xs text-brand-muted">
-                  {snt
-                    ? `His team signs him and trades him to you: ${snt.minYears}–${snt.maxYears} years, hard cap at the first apron.`
-                    : "Only when another team holds his rights, before the season starts."}
-                </span>
-              </span>
+              <span>Sign-and-trade instead (his team signs and trades him to you)</span>
             </label>
             {signAndTrade ? (
               <div className="mt-2 rounded-lg border border-brand-border p-3">
@@ -636,7 +588,7 @@ export default function OfferScreen({
           {/* Step 2 */}
           <Step n={2} title="Length and options">
             <p className={fieldLabel}>Years</p>
-            <div className="mt-1 flex flex-wrap gap-2">
+            <div className="mt-1 grid auto-cols-fr grid-flow-col gap-2 sm:grid-flow-row sm:grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))]">
               {yearChoices.map((n) => {
                 const wanted = n === screen.player.yearsWanted && !screen.player.minimumTrack;
                 return (
@@ -645,62 +597,54 @@ export default function OfferScreen({
                     type="button"
                     onClick={() => onYears(n)}
                     aria-pressed={years === n}
-                    className={`min-w-16 rounded-lg border px-3 py-2 text-sm ${
+                    className={`rounded-lg border px-2 py-2 text-center ${
                       years === n
-                        ? "border-brand-cta bg-brand-cta/10 font-semibold text-brand-dark"
+                        ? "border-brand-cta bg-brand-cta/10 text-brand-dark"
                         : "border-brand-border text-brand-dark hover:bg-brand-soft"
                     }`}
                   >
-                    {n} yr{n === 1 ? "" : "s"}
-                    {wanted ? <span className="block text-[10px] font-medium text-emerald-700">He wants</span> : null}
+                    <span className="block text-base font-semibold">{n}</span>
+                    <span className="block text-[11px] text-brand-muted">
+                      {wanted ? "He wants" : n === 1 ? "year" : "years"}
+                    </span>
                   </button>
                 );
               })}
             </div>
-            {rules?.lengthReason ? <p className="mt-1 text-xs text-brand-muted">{rules.lengthReason}</p> : null}
 
-            <p className={`${fieldLabel} mt-3`}>Final-year option</p>
-            <div className="mt-1 flex flex-wrap gap-2">
-              {(
-                [
-                  ["none", "No option"],
-                  ["player", "Player option"],
-                  ["team", "Team option"],
-                ] as const
-              ).map(([k, label]) => {
-                const on = k === "player" ? playerOption : k === "team" ? teamOption : !playerOption && !teamOption;
-                const off = k !== "none" && (years === 1 || minimumDeal);
-                return (
-                  <button
-                    key={k}
-                    type="button"
-                    disabled={off}
-                    onClick={() => onOption(k)}
-                    aria-pressed={on}
-                    className={`rounded-lg border px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40 ${
-                      on
-                        ? "border-brand-cta bg-brand-cta/10 font-semibold text-brand-dark"
-                        : "border-brand-border text-brand-dark hover:bg-brand-soft"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
+            <div className="mt-3 space-y-2 text-sm">
+              <label className={`flex items-center justify-between gap-3 ${years === 1 || minimumDeal ? "text-brand-muted" : "text-brand-dark"}`}>
+                <span>Player option, final year</span>
+                <input
+                  type="checkbox"
+                  checked={playerOption}
+                  disabled={years === 1 || minimumDeal}
+                  onChange={(e) => {
+                    setPlayerOption(e.target.checked);
+                    if (e.target.checked) setTeamOption(false);
+                  }}
+                />
+              </label>
+              <label className={`flex items-center justify-between gap-3 ${years === 1 || minimumDeal ? "text-brand-muted" : "text-brand-dark"}`}>
+                <span>
+                  Team option, final year{" "}
+                  <span className="text-brand-muted">(lowers his value of the offer 5%)</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={teamOption}
+                  disabled={years === 1 || minimumDeal}
+                  onChange={(e) => {
+                    setTeamOption(e.target.checked);
+                    if (e.target.checked) setPlayerOption(false);
+                  }}
+                />
+              </label>
             </div>
-            {years === 1 ? (
-              <p className="mt-1 text-xs text-brand-muted">No options on a 1-year deal.</p>
-            ) : teamOption ? (
-              <p className="mt-1 text-xs text-amber-700">A team option lowers what he thinks your offer is worth by 5%.</p>
-            ) : null}
 
-            <label className={`${fieldLabel} mt-3 max-w-xs`}>
+            <label className={`${fieldLabel} mt-3`}>
               Contract type
-              <select
-                className={input}
-                value={contractType}
-                onChange={(e) => onContractType(e.target.value as DfaContractType)}
-              >
+              <select className={input} value={contractType} onChange={(e) => onContractType(e.target.value as DfaContractType)}>
                 {OFFERABLE.map((t) => (
                   <option key={t} value={t}>
                     {CONTRACT_TYPE_LABEL[t]}
@@ -712,157 +656,115 @@ export default function OfferScreen({
 
           {/* Step 3 */}
           <Step n={3} title="Amount">
-            {range && middle !== null ? <RangeBar low={range.low} high={range.high} value={average} /> : null}
-            {minimumDeal ? (
-              <p className="text-sm text-brand-dark">
-                A minimum deal pays his minimum: <span className="font-semibold">{money(salaries[0])}</span> in Year 1,
-                set by his years of service.
-              </p>
-            ) : (
+            {range ? (
               <>
-                <label className={`${fieldLabel} mt-3`}>
-                  Average per year
-                  <div className="mt-0.5 flex items-center gap-2">
-                    <button
-                      type="button"
-                      className={`${btn.ghost} px-3`}
-                      aria-label="Lower by $100,000"
-                      onClick={() => setAmount(Math.round(average) - STEP)}
-                    >
-                      <FiMinus />
-                    </button>
-                    <MoneyInput
-                      className="text-base font-semibold"
-                      value={salaries.length ? Math.round(average) : null}
-                      onChange={setAmount}
-                      ariaLabel="Average per year"
-                    />
-                    <button
-                      type="button"
-                      className={`${btn.ghost} px-3`}
-                      aria-label="Raise by $100,000"
-                      onClick={() => setAmount(Math.round(average) + STEP)}
-                    >
-                      <FiPlus />
-                    </button>
-                  </div>
-                </label>
-                {range && middle !== null ? (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <button type="button" className={btn.small} onClick={() => setAmount(range.low)}>
-                      Bottom
-                    </button>
-                    <button
-                      type="button"
-                      className={btn.small}
-                      onClick={() => {
-                        layAverage(middle);
-                        setEdited(false);
-                        middledFor.current = optKey;
-                      }}
-                    >
-                      Middle
-                    </button>
-                    <button type="button" className={btn.small} onClick={() => setAmount(range.high)}>
-                      Top
-                    </button>
-                  </div>
-                ) : null}
-                {capNote ? <p className="mt-1 text-xs text-amber-700">{capNote}</p> : null}
-
-                {years > 1 ? (
-                  <div className="mt-3">
-                    <p className={fieldLabel}>Shape</p>
-                    <div className="mt-1 flex flex-wrap gap-2">
-                      {(["flat", "rising", "declining"] as const).map((sh) => (
-                        <button
-                          key={sh}
-                          type="button"
-                          onClick={() => onShape(sh)}
-                          aria-pressed={shape === sh}
-                          className={`rounded-lg border px-3 py-2 text-sm ${
-                            shape === sh
-                              ? "border-brand-cta bg-brand-cta/10 font-semibold text-brand-dark"
-                              : "border-brand-border text-brand-dark hover:bg-brand-soft"
-                          }`}
-                        >
-                          {sh === "flat"
-                            ? "Flat"
-                            : `${sh === "rising" ? "Rising" : "Declining"} ${shape === sh ? changePct : Math.min(5, Math.max(...legalPcts))}%`}
-                        </button>
-                      ))}
-                      {legalPcts.length > 6 && shape !== "flat" ? (
-                        <select
-                          className="rounded-lg border border-brand-border bg-white px-2 text-sm text-brand-dark"
-                          value={changePct}
-                          onChange={(e) => onPct(Number(e.target.value))}
-                          aria-label="Change per year"
-                        >
-                          {legalPcts.map((n) => (
-                            <option key={n} value={n}>
-                              {n}%
-                            </option>
-                          ))}
-                        </select>
-                      ) : null}
-                    </div>
-                    {shape === "custom" ? (
-                      <p className="mt-1 text-[11px] text-brand-muted">Custom: edited by year.</p>
-                    ) : null}
-                  </div>
-                ) : null}
+                <div className="flex justify-between gap-2 text-xs">
+                  <span className="text-brand-muted">His range for {yrs(years)}</span>
+                  <span className="font-semibold text-brand-dark">{rangeText(range, false)}</span>
+                </div>
+                <RangeBar low={range.low} high={range.high} value={average} />
               </>
-            )}
+            ) : null}
 
-            <div className="mt-3 overflow-hidden rounded-lg border border-brand-border">
-              <table className="w-full text-sm">
-                <thead className="bg-brand-soft text-left text-xs text-brand-muted">
-                  <tr>
-                    <th className="px-3 py-1.5 font-medium">Season</th>
-                    <th className="px-3 py-1.5 font-medium">Salary</th>
-                    {contractType === "partiallyGuaranteed" ? <th className="px-3 py-1.5 font-medium">Guaranteed</th> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {salaries.map((s, i) => (
-                    <tr key={i} className="border-t border-brand-border">
-                      <td className="whitespace-nowrap px-3 py-1.5 text-xs font-medium text-brand-dark">
-                        {seasonLabel(screen.seasonStartYear + i)}
-                        {i === salaries.length - 1 && (playerOption || teamOption) ? (
-                          <span className="ml-1 text-brand-muted">({playerOption ? "PO" : "TO"})</span>
-                        ) : null}
-                      </td>
-                      <td className="px-3 py-1">
+            <p className={`${fieldLabel} mt-3`}>Average per year</p>
+            <div className="mt-1 flex items-center gap-2">
+              <button
+                type="button"
+                className={`${btn.ghost} px-3`}
+                aria-label="Lower by $100,000"
+                disabled={minimumDeal}
+                onClick={() => setAmount(Math.round(average) - STEP)}
+              >
+                <FiMinus />
+              </button>
+              <MoneyInput
+                className="text-center text-base font-semibold"
+                value={salaries.length ? Math.round(average) : null}
+                onChange={setAmount}
+                disabled={minimumDeal}
+                ariaLabel="Average per year"
+              />
+              <button
+                type="button"
+                className={`${btn.ghost} px-3`}
+                aria-label="Raise by $100,000"
+                disabled={minimumDeal}
+                onClick={() => setAmount(Math.round(average) + STEP)}
+              >
+                <FiPlus />
+              </button>
+            </div>
+            {range && middle !== null && !minimumDeal ? (
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                <button type="button" className={btn.ghost} onClick={() => setAmount(range.low)}>
+                  Bottom of range
+                </button>
+                <button
+                  type="button"
+                  className={btn.ghost}
+                  onClick={() => {
+                    layAverage(middle);
+                    setEdited(false);
+                    middledFor.current = optKey;
+                  }}
+                >
+                  Middle
+                </button>
+                <button type="button" className={btn.ghost} onClick={() => setAmount(range.high)}>
+                  Top of range
+                </button>
+              </div>
+            ) : null}
+            {capNote ? <p className="mt-1 text-xs text-amber-700">{capNote}</p> : null}
+
+            {years > 1 && !minimumDeal ? (
+              <>
+                <p className={`${fieldLabel} mt-3`}>Shape</p>
+                <div className="mt-1 grid grid-cols-3 gap-2">
+                  {(["flat", "rising", "declining"] as const).map((sh) => (
+                    <button
+                      key={sh}
+                      type="button"
+                      onClick={() => onShape(sh)}
+                      aria-pressed={shape === sh}
+                      className={`rounded-lg border px-2 py-2 text-sm ${
+                        shape === sh
+                          ? "border-brand-cta bg-brand-cta/10 font-semibold text-brand-dark"
+                          : "border-brand-border text-brand-dark hover:bg-brand-soft"
+                      }`}
+                    >
+                      {sh === "flat" ? "Flat" : `${sh === "rising" ? "Rising" : "Declining"} ${shapePct}%`}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+
+            <table className="mt-3 w-full text-sm">
+              <tbody>
+                {salaries.map((s, i) => (
+                  <tr key={i} className="border-b border-brand-border">
+                    <td className="py-1.5 text-brand-muted">{seasonLabel(screen.seasonStartYear + i)}</td>
+                    <td className="py-1.5 text-right text-brand-dark">{money(s)}</td>
+                    {contractType === "partiallyGuaranteed" ? (
+                      <td className="py-1 pl-2">
                         <MoneyInput
-                          value={s}
-                          disabled={minimumDeal}
-                          onChange={(v) => onYearSalary(i, v)}
-                          ariaLabel={`${seasonLabel(screen.seasonStartYear + i)} salary`}
+                          placeholder="Guaranteed"
+                          value={guaranteed[i] ? guaranteed[i] : null}
+                          onChange={(v) => setGuaranteed((g) => salaries.map((_, j) => (j === i ? v : (g[j] ?? 0))))}
+                          ariaLabel={`${seasonLabel(screen.seasonStartYear + i)} guaranteed`}
                         />
                       </td>
-                      {contractType === "partiallyGuaranteed" ? (
-                        <td className="px-3 py-1">
-                          <MoneyInput
-                            placeholder="Guaranteed"
-                            value={guaranteed[i] ? guaranteed[i] : null}
-                            onChange={(v) => setGuaranteed((g) => salaries.map((_, j) => (j === i ? v : (g[j] ?? 0))))}
-                            ariaLabel={`${seasonLabel(screen.seasonStartYear + i)} guaranteed`}
-                          />
-                        </td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="border-t border-brand-border bg-brand-soft">
-                    <td className="px-3 py-1.5 text-xs font-semibold text-brand-dark">Total</td>
-                    <td className="px-3 py-1.5 text-sm font-semibold text-brand-dark" colSpan={2}>
-                      {money(total)} <span className="font-normal text-brand-muted">· {money(average)} / yr</span>
-                    </td>
+                    ) : null}
                   </tr>
-                </tfoot>
-              </table>
-            </div>
+                ))}
+                <tr>
+                  <td className="py-1.5 font-semibold text-brand-dark">Total</td>
+                  <td className="py-1.5 text-right font-semibold text-brand-dark">{money(total)}</td>
+                  {contractType === "partiallyGuaranteed" ? <td /> : null}
+                </tr>
+              </tbody>
+            </table>
           </Step>
 
           {/* Step 4 */}
@@ -880,7 +782,6 @@ export default function OfferScreen({
                 {status.text}
               </div>
             ) : null}
-            {screen.fill.note ? <div className="mt-2"><Notice>{screen.fill.note}</Notice></div> : null}
 
             <ul className="mt-3 space-y-1.5">
               {(p?.checklist ?? screen.checklist).map((c) => (
@@ -895,20 +796,24 @@ export default function OfferScreen({
               ))}
             </ul>
 
-            <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
-              <Fact label={p?.capImpact?.prorated ? `${seasonLabel(p.capImpact.prorated.seasonStartYear)} cap hit (prorated)` : "Year 1 cap hit"}>
-                {money(p?.capImpact?.prorated?.amount ?? salaries[0])}
-              </Fact>
-              <Fact label="Room under the tax after signing">
-                {taxRoom === null ? "—" : taxRoom >= 0 ? money(taxRoom) : <span className="text-red-700">{money(-taxRoom)} over</span>}
-              </Fact>
-              <Fact label="Hard cap">
-                {option?.hardCap
-                  ? `${option.hardCap.apron === "first" ? "First" : "Second"} apron, ${shortMoney(option.hardCap.amount)}`
-                  : screen.team.hardCap
-                    ? `Already hard-capped at ${shortMoney(screen.team.hardCap.amount)}`
-                    : "None from this source"}
-              </Fact>
+            <dl className="mt-3 divide-y divide-brand-border text-sm">
+              <Row
+                label={
+                  prorated
+                    ? `${seasonLabel(prorated.seasonStartYear)} cap hit (prorated${proratedPct !== null ? `, ${proratedPct}% of season left` : ""})`
+                    : `${seasonLabel(screen.seasonStartYear)} cap hit`
+                }
+              >
+                {money(prorated?.amount ?? salaries[0])}
+              </Row>
+              <Row label="After signing">
+                {taxRoom === null
+                  ? "—"
+                  : taxRoom >= 0
+                    ? `${money(taxRoom)} under the tax`
+                    : `${money(-taxRoom)} over the tax`}
+              </Row>
+              <Row label="Hard cap">{hardCapText}</Row>
             </dl>
 
             {problems.length ? (
@@ -940,9 +845,6 @@ export default function OfferScreen({
                     <option value="new">Start a new group</option>
                   </select>
                 </label>
-                <p className="mt-1 text-xs text-brand-muted">
-                  Up to 3 players on one funding source; only the largest Year 1 is held.
-                </p>
                 {groupChoice === "new" ? (
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     <select
@@ -974,12 +876,6 @@ export default function OfferScreen({
                 Sealed final offer (raise only)
               </label>
             ) : null}
-
-            {p?.capImpact ? (
-              <div className="mt-3">
-                <CapImpactPanel impact={p.capImpact} />
-              </div>
-            ) : null}
           </Step>
         </div>
       ) : null}
@@ -987,11 +883,26 @@ export default function OfferScreen({
   );
 }
 
+/** What the hard cap line says each source used (PDF page 23). */
+const HARD_CAP_USED: Partial<Record<DfaFunding, string>> = {
+  nonTaxpayerMle: "mid-level used",
+  taxpayerMle: "taxpayer mid-level used",
+  biAnnual: "bi-annual used",
+  signAndTrade: "sign-and-trade",
+};
+
+/** "$7.1–8.8M" in the top card, "$7.1M–$8.8M" over the range bar. */
+function rangeText(r: { low: number; high: number } | null, compact: boolean) {
+  if (!r) return "—";
+  const m = (v: number) => (v / 1_000_000).toFixed(1);
+  return compact ? `$${m(r.low)}–${m(r.high)}M` : `$${m(r.low)}M–$${m(r.high)}M`;
+}
+
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <section className="rounded-xl border border-brand-border p-4">
       <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-brand-dark">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-cta text-xs text-white">{n}</span>
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-dark text-xs text-white">{n}</span>
         {title}
       </h3>
       {children}
@@ -999,16 +910,29 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+function TopFact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="rounded-lg bg-brand-soft px-3 py-2">
-      <dt className="text-xs text-brand-muted">{label}</dt>
-      <dd className="font-semibold text-brand-dark">{children}</dd>
+    <div className="min-w-0 rounded-lg bg-brand-soft px-2 py-2 text-center sm:px-3">
+      <p className="whitespace-nowrap text-[11px] text-brand-muted">{label}</p>
+      <p className="whitespace-nowrap text-sm font-semibold text-brand-dark">{children}</p>
     </div>
   );
 }
 
-/** V6 (page 20): one card per funding source, greyed with the reason when it can't be used. */
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-1.5">
+      <dt className="text-brand-muted">{label}</dt>
+      <dd className="text-right font-semibold text-brand-dark">{children}</dd>
+    </div>
+  );
+}
+
+/**
+ * V6 (PDF page 21): one card per funding source: its name and amount, then
+ * one sentence with Year 1, years, raises and the hard cap, or why it can't
+ * be used.
+ */
 function FundingCard({
   o,
   selected,
@@ -1021,6 +945,23 @@ function FundingCard({
   onPick: () => void;
 }) {
   const maxYears = minimumTrack ? Math.min(2, o.maxYears) : o.maxYears;
+  const yearsText = o.minYears === maxYears ? `${maxYears} year${maxYears === 1 ? "" : "s"}` : `up to ${maxYears} years`;
+  const amount = !o.available
+    ? o.funding === "capSpace"
+      ? "$0"
+      : "—"
+    : o.year1Cap === null
+      ? "—"
+      : o.funding === "minimum"
+        ? money(o.year1Cap)
+        : `Up to ${shortMoney(o.year1Cap)}`;
+  const sentence = !o.available
+    ? (o.why ?? "Not available.")
+    : o.funding === "minimum"
+      ? `His minimum for his years of service, ${o.minYears}–${maxYears} years.`
+      : `Year 1 up to ${shortMoney(o.year1Cap)}, ${yearsText}, ${o.maxRaisePct ? `raises up to ${o.maxRaisePct}%` : "no raises"}.${
+          o.hardCap ? ` Hard-caps you at the ${o.hardCap.apron} apron.` : ""
+        }`;
   return (
     <button
       type="button"
@@ -1035,114 +976,29 @@ function FundingCard({
             : "border-brand-border bg-brand-soft/60 opacity-60"
       }`}
     >
-      <span className="flex items-center justify-between gap-2">
+      <span className="flex items-baseline justify-between gap-2">
         <span className="font-semibold text-brand-dark">{o.label}</span>
-        {selected ? <FiCheck className="h-4 w-4 shrink-0 text-brand-cta" /> : null}
+        <span className="shrink-0 font-semibold text-brand-dark">{amount}</span>
       </span>
-      {o.available ? (
-        <span className="mt-1 block space-y-0.5 text-xs text-brand-muted">
-          <span className="block">
-            Year 1:{" "}
-            <span className="font-medium text-brand-dark">
-              {o.year1Cap === null
-                ? "—"
-                : o.funding === "minimum"
-                  ? money(o.year1Cap)
-                  : `up to ${shortMoney(o.year1Cap)}`}
-            </span>
-            {o.funding === "capSpace" ? " of room" : o.funding === "disabledPlayerException" ? " left" : ""}
-          </span>
-          <span className="block">
-            {o.minYears === maxYears ? `${maxYears} year${maxYears === 1 ? "" : "s"}` : `${o.minYears}–${maxYears} years`} ·{" "}
-            {o.maxRaisePct ? `raises up to ${o.maxRaisePct}%` : "no raises"}
-          </span>
-          <span className="block">
-            {o.hardCap ? `Hard cap: ${o.hardCap.apron} apron` : "No hard cap"}
-          </span>
-        </span>
-      ) : (
-        <span className="mt-1 block text-xs text-brand-muted">{o.why ?? "Not available."}</span>
-      )}
+      <span className="mt-1 block text-xs text-brand-muted">{sentence}</span>
     </button>
   );
 }
 
-/** V6 (page 20): his range for the chosen years, with a marker for the offer. */
+/** V6 (PDF page 22): his range for the chosen years, with a marker for the offer. */
 function RangeBar({ low, high, value }: { low: number; high: number; value: number }) {
   const span = Math.max(high - low, high * 0.1, 1);
   const min = Math.max(0, low - span * 0.6);
   const max = high + span * 0.6;
   const pos = (v: number) => Math.min(100, Math.max(0, ((v - min) / (max - min)) * 100));
-  const tone = value < low ? "bg-red-600" : value > high ? "bg-amber-500" : "bg-emerald-700";
   return (
-    <div className="mb-1">
-      <div className="flex justify-between text-xs text-brand-muted">
-        <span>His range for these years</span>
-        <span className="font-medium text-brand-dark">
-          {money(low)} – {money(high)}
-        </span>
-      </div>
-      <div className="relative mt-3 h-2 rounded-full bg-brand-soft" role="img" aria-label={`Your offer ${money(value)} against his range ${money(low)} to ${money(high)}`}>
-        <div className="absolute h-2 rounded-full bg-emerald-200" style={{ left: `${pos(low)}%`, width: `${pos(high) - pos(low)}%` }} />
-        <div className="absolute top-1/2 h-2 w-px -translate-y-1/2 bg-emerald-700/40" style={{ left: `${pos((low + high) / 2)}%` }} />
-        <div
-          className={`absolute -top-1.5 h-5 w-1.5 -translate-x-1/2 rounded-full ${tone}`}
-          style={{ left: `${pos(value)}%` }}
-        />
-      </div>
-      <div className="relative mt-1 h-4 text-[10px] text-brand-muted">
-        <span className="absolute -translate-x-1/2" style={{ left: `${pos(low)}%` }}>Bottom</span>
-        <span className="absolute -translate-x-1/2" style={{ left: `${pos((low + high) / 2)}%` }}>Middle</span>
-        <span className="absolute -translate-x-1/2" style={{ left: `${pos(high)}%` }}>Top</span>
-      </div>
-    </div>
-  );
-}
-
-function BreakdownCard({
-  b,
-  rank,
-  age,
-}: {
-  b: { marketValue: number; basis: string | null; askUsesPreviousSeason?: boolean; agePct: number; temperaturePct: number; interestBumpPct: number; dropsApplied: number };
-  rank: number | null;
-  age: number;
-}) {
-  const pct = (n: number) => `${n > 0 ? "+" : ""}${n}%`;
-  return (
-    <div className="mt-3 space-y-1 text-xs">
-      <div className="flex justify-between">
-        <span className="text-brand-muted">Market value{b.basis ? ` (${b.basis})` : rank ? ` (rank ${rank})` : ""}</span>
-        <span className="font-medium text-brand-dark">{money(b.marketValue)}</span>
-      </div>
-      {b.askUsesPreviousSeason ? (
-        <p className="text-amber-700">Ask based on previous season</p>
-      ) : null}
-      {/* V6: age sets only the years he wants, so it no longer moves the price. */}
-      {b.agePct ? (
-        <div className="flex justify-between">
-          <span className="text-brand-muted">Age {age}</span>
-          <span className="font-medium text-brand-dark">{pct(b.agePct)}</span>
-        </div>
-      ) : null}
-      {b.temperaturePct ? (
-        <div className="flex justify-between">
-          <span className="text-brand-muted">{b.temperaturePct > 0 ? "Hot" : "Cold"} market</span>
-          <span className="font-medium text-brand-dark">{pct(b.temperaturePct)}</span>
-        </div>
-      ) : null}
-      {b.interestBumpPct ? (
-        <div className="flex justify-between">
-          <span className="text-brand-muted">Interest</span>
-          <span className="font-medium text-brand-dark">{pct(b.interestBumpPct)}</span>
-        </div>
-      ) : null}
-      {b.dropsApplied ? (
-        <div className="flex justify-between">
-          <span className="text-brand-muted">Price drops</span>
-          <span className="font-medium text-brand-dark">{b.dropsApplied}</span>
-        </div>
-      ) : null}
+    <div
+      className="relative mt-3 h-2 rounded-full bg-brand-soft"
+      role="img"
+      aria-label={`Your offer ${money(value)} against his range ${money(low)} to ${money(high)}`}
+    >
+      <div className="absolute h-2 rounded-full bg-emerald-200" style={{ left: `${pos(low)}%`, width: `${pos(high) - pos(low)}%` }} />
+      <div className="absolute -top-1.5 h-5 w-1.5 -translate-x-1/2 rounded-full bg-brand-dark" style={{ left: `${pos(value)}%` }} />
     </div>
   );
 }

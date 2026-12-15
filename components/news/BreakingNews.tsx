@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  NewsItemType,
   NewsPayload,
   NewsTeamLeg,
 } from "@/lib/store/api/endpoints/newsApi";
@@ -78,7 +79,10 @@ export function BreakingLabel() {
   );
 }
 
-function TeamColumn({ team }: { team: NewsTeamLeg }) {
+/** V6 (App fixes, News item 4): a waived player isn't under a "receive" heading. */
+const VERB: Partial<Record<NewsItemType, string>> = { waiver: "waive" };
+
+function TeamColumn({ team, verb }: { team: NewsTeamLeg; verb: string }) {
   const pieces = team.players.length + team.picks.length;
   if (pieces === 0) return null;
 
@@ -90,7 +94,9 @@ function TeamColumn({ team }: { team: NewsTeamLeg }) {
           src={team.logo}
           className="h-4 w-4 shrink-0"
         />
-        <span className="truncate">{team.name} receive</span>
+        <span className="truncate">
+          {team.name} {verb}
+        </span>
       </p>
       <ul className="mt-1.5 space-y-1.5">
         {team.players.map((player) => (
@@ -137,7 +143,14 @@ function TeamColumn({ team }: { team: NewsTeamLeg }) {
  * from before the cap figures were captured should read as a short post, not
  * a broken one.
  */
-export default function BreakingNews({ payload }: { payload: NewsPayload }) {
+export default function BreakingNews({
+  payload,
+  type,
+}: {
+  payload: NewsPayload;
+  type?: NewsItemType;
+}) {
+  const verb = (type && VERB[type]) ?? "receive";
   const columns = payload.teams.filter(
     (team) => team.players.length + team.picks.length > 0,
   );
@@ -156,7 +169,7 @@ export default function BreakingNews({ payload }: { payload: NewsPayload }) {
       {columns.length > 0 ? (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
           {columns.map((team) => (
-            <TeamColumn key={team.teamId} team={team} />
+            <TeamColumn key={team.teamId} team={team} verb={verb} />
           ))}
         </div>
       ) : null}

@@ -168,7 +168,7 @@ export default function NewsArticlePage() {
 
         <div className="mt-4">
           {item ? (
-            <BreakingNews payload={item.payload} />
+            <BreakingNews payload={item.payload} type={item.type} />
           ) : (
             <p className="text-sm leading-relaxed text-brand-dark">
               {derived?.body}

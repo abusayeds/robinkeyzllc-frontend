@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FiChevronDown, FiChevronUp } from "react-icons/fi";
+import { useRouter } from "next/navigation";
+import { FiChevronDown, FiChevronLeft, FiChevronUp } from "react-icons/fi";
 import TeamLogo from "@/components/ui/TeamLogo";
 import { useAppSelector } from "@/lib/store/hooks";
 import { useHydrated } from "@/lib/useHydrated";
@@ -16,11 +17,8 @@ import {
 } from "@/lib/store/api";
 import { NotificationRow, useOpenNotification } from "./notificationUi";
 
-const PAGE = 20;
-/** The API's largest page. */
+/** The API's largest page; the PDF shows no paging on this screen. */
 const MAX = 50;
-/** Newest items per league section on All leagues before "See all". */
-const SECTION = 5;
 
 /**
  * V6 notifications screen (App fixes, Notifications, PDF pages 28–30):
@@ -28,6 +26,7 @@ const SECTION = 5;
  * collapsible section per league and league chips that filter to one.
  */
 export default function NotificationsPage() {
+  const router = useRouter();
   const hydrated = useHydrated();
   const active = useAppSelector((s) => s.activeLeague.current);
   const [tab, setTab] = useState<"league" | "all">("league");
@@ -52,37 +51,18 @@ export default function NotificationsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex rounded-xl border border-brand-border bg-white p-1" role="tablist">
-          {(
-            [
-              ["league", "This league", leagueUnread],
-              ["all", "All leagues", allUnread],
-            ] as const
-          ).map(([k, label, n]) => (
-            <button
-              key={k}
-              type="button"
-              role="tab"
-              aria-selected={tab === k}
-              disabled={k === "league" && !active}
-              onClick={() => setTab(k)}
-              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:opacity-40 ${
-                tab === k ? "bg-brand-forest text-white" : "text-brand-dark hover:bg-brand-soft"
-              }`}
-            >
-              {label}
-              {n > 0 ? (
-                <span
-                  className={`rounded-full px-1.5 text-[11px] ${
-                    tab === k ? "bg-brand-accent text-brand-dark" : "bg-brand-cta/15 text-brand-cta-dark"
-                  }`}
-                >
-                  {n}
-                </span>
-              ) : null}
-            </button>
-          ))}
+      {/* PDF page 29: back, the title, and "Mark all read" on one row. */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label="Back"
+            onClick={() => router.back()}
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-border bg-white text-brand-dark hover:bg-brand-soft"
+          >
+            <FiChevronLeft className="h-5 w-5" />
+          </button>
+          <h1 className="text-lg font-bold text-brand-dark">Notifications</h1>
         </div>
         <button
           type="button"
@@ -92,6 +72,38 @@ export default function NotificationsPage() {
         >
           {marking ? "Marking…" : "Mark all read"}
         </button>
+      </div>
+
+      <div className="grid grid-cols-2 rounded-xl border border-brand-border bg-white p-1" role="tablist">
+        {(
+          [
+            ["league", "This league", leagueUnread],
+            ["all", "All leagues", allUnread],
+          ] as const
+        ).map(([k, label, n]) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={tab === k}
+            disabled={k === "league" && !active}
+            onClick={() => setTab(k)}
+            className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:opacity-40 ${
+              tab === k ? "bg-brand-forest text-white" : "text-brand-dark hover:bg-brand-soft"
+            }`}
+          >
+            {label}
+            {n > 0 ? (
+              <span
+                className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] ${
+                  tab === k ? "bg-brand-accent text-brand-dark" : "bg-brand-soft text-brand-dark"
+                }`}
+              >
+                {n}
+              </span>
+            ) : null}
+          </button>
+        ))}
       </div>
 
       {tab === "all" && leagues.length > 1 ? (
@@ -104,7 +116,7 @@ export default function NotificationsPage() {
               <TeamLogo name={l.name} src={l.logo} className="h-5 w-5" rounded="rounded-full" />
               <span className="max-w-[10rem] truncate">{l.name}</span>
               {unreadFor(l.id) > 0 ? (
-                <span className="rounded-full bg-brand-cta px-1.5 text-[10px] font-bold text-white">
+                <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-dark px-1 text-[10px] font-bold text-white">
                   {unreadFor(l.id)}
                 </span>
               ) : null}
@@ -116,7 +128,7 @@ export default function NotificationsPage() {
       {!hydrated ? null : tab === "league" ? (
         active ? <PlainList leagueId={active.id} onOpen={open} /> : null
       ) : chip === "all" ? (
-        <AllLeagues leagues={leagues} unreadFor={unreadFor} onOpen={open} onSeeAll={setChip} />
+        <AllLeagues leagues={leagues} unreadFor={unreadFor} onOpen={open} />
       ) : (
         <LeagueSection
           league={leagues.find((l) => l.id === chip)}
@@ -130,27 +142,20 @@ export default function NotificationsPage() {
   );
 }
 
-/** This league: one list, newest first, with "Load more". */
+/** This league: one list, newest first. */
 function PlainList({ leagueId, onOpen }: { leagueId: number; onOpen: (n: AppNotification) => void }) {
-  const [limit, setLimit] = useState(PAGE);
-  const { data, isFetching, isError, error } = useNotificationsQuery({ leagueId, limit, page: 1 });
+  const { data, isFetching, isError, error } = useNotificationsQuery({ leagueId, limit: MAX, page: 1 });
   const items = data?.items ?? [];
-  const total = data?.pagination?.totalItem ?? items.length;
   if (isError) return <ErrorBox error={error} />;
   if (items.length === 0) return <Empty loading={isFetching} />;
   return (
-    <>
-      <ul className="divide-y divide-brand-border overflow-hidden rounded-xl border border-brand-border bg-white">
-        {items.map((n) => (
-          <li key={n.id}>
-            <NotificationRow n={n} onOpen={onOpen} />
-          </li>
-        ))}
-      </ul>
-      {items.length < total && limit < MAX ? (
-        <LoadMore loading={isFetching} onClick={() => setLimit((l) => Math.min(MAX, l + PAGE))} />
-      ) : null}
-    </>
+    <ul className="divide-y divide-brand-border overflow-hidden rounded-xl border border-brand-border bg-white">
+      {items.map((n) => (
+        <li key={n.id}>
+          <NotificationRow n={n} onOpen={onOpen} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -158,12 +163,10 @@ function AllLeagues({
   leagues,
   unreadFor,
   onOpen,
-  onSeeAll,
 }: {
   leagues: ApiLeague[];
   unreadFor: (id: number | null) => number;
   onOpen: (n: AppNotification) => void;
-  onSeeAll: (id: number) => void;
 }) {
   if (leagues.length === 0) return <Empty loading={false} />;
   return (
@@ -175,7 +178,6 @@ function AllLeagues({
           leagueId={l.id}
           unread={unreadFor(l.id)}
           onOpen={onOpen}
-          onSeeAll={() => onSeeAll(l.id)}
         />
       ))}
     </>
@@ -184,28 +186,24 @@ function AllLeagues({
 
 /**
  * One league's section: logo, name, the user's team and "N new"; a tap on
- * the header collapses it. On All leagues it shows the newest few.
+ * the header collapses it.
  */
 function LeagueSection({
   league,
   leagueId,
   unread,
   onOpen,
-  onSeeAll,
   full = false,
 }: {
   league: ApiLeague | undefined;
   leagueId: number;
   unread: number;
   onOpen: (n: AppNotification) => void;
-  onSeeAll?: () => void;
   full?: boolean;
 }) {
   const [shut, setShut] = useState(false);
-  const [limit, setLimit] = useState(full ? PAGE : SECTION);
-  const { data, isFetching, isError, error } = useNotificationsQuery({ leagueId, limit, page: 1 });
+  const { data, isFetching, isError, error } = useNotificationsQuery({ leagueId, limit: MAX, page: 1 });
   const items = data?.items ?? [];
-  const total = data?.pagination?.totalItem ?? items.length;
   // A league with nothing in it doesn't need a section on All leagues.
   if (!full && !isFetching && !isError && items.length === 0) return null;
 
@@ -223,7 +221,7 @@ function LeagueSection({
           <span className="block truncate text-xs text-brand-muted">{league?.team?.name ?? "Commissioner"}</span>
         </span>
         {unread > 0 ? (
-          <span className="shrink-0 rounded-full bg-brand-cta px-2 py-0.5 text-[11px] font-bold text-white">
+          <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-brand-dark">
             {unread} new
           </span>
         ) : null}
@@ -250,30 +248,6 @@ function LeagueSection({
               </li>
             ))}
           </ul>
-          {items.length < total ? (
-            <div className="border-t border-brand-border px-4 py-2 text-center">
-              {full ? (
-                limit < MAX ? (
-                  <button
-                    type="button"
-                    disabled={isFetching}
-                    onClick={() => setLimit((l) => Math.min(MAX, l + PAGE))}
-                    className="text-sm font-semibold text-brand-cta-dark hover:underline disabled:opacity-50"
-                  >
-                    {isFetching ? "Loading…" : "Load more"}
-                  </button>
-                ) : null
-              ) : (
-                <button
-                  type="button"
-                  onClick={onSeeAll}
-                  className="text-sm font-semibold text-brand-cta-dark hover:underline"
-                >
-                  See all {total} in this league
-                </button>
-              )}
-            </div>
-          ) : null}
         </>
       )}
     </section>
@@ -294,21 +268,6 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
     >
       {children}
     </button>
-  );
-}
-
-function LoadMore({ loading, onClick }: { loading: boolean; onClick: () => void }) {
-  return (
-    <div className="text-center">
-      <button
-        type="button"
-        disabled={loading}
-        onClick={onClick}
-        className="rounded-lg border border-brand-border bg-white px-4 py-2 text-sm font-medium text-brand-dark hover:bg-brand-soft disabled:opacity-50"
-      >
-        {loading ? "Loading…" : "Load more"}
-      </button>
-    </div>
   );
 }
 

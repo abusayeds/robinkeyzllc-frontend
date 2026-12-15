@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FiBell, FiInbox, FiMail, FiRepeat, FiShield, FiUserPlus, FiClipboard } from "react-icons/fi";
+import { FiBell, FiClipboard, FiEdit2, FiInbox, FiMail, FiShield } from "react-icons/fi";
+import { HiOutlineArrowsRightLeft } from "react-icons/hi2";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import { setRole } from "@/lib/store/features/authSlice";
 import { setActiveLeague } from "@/lib/store/features/activeLeagueSlice";
@@ -13,14 +14,15 @@ import {
 } from "@/lib/store/api";
 
 /** V6 (App fixes, Notifications item 7): one icon and label per kind. */
-export const TYPE_STYLE: Record<NotificationType, { icon: typeof FiBell; tone: string; label: string }> = {
-  freeAgency: { icon: FiUserPlus, tone: "bg-brand-cta/15 text-brand-cta-dark", label: "Free agency" },
-  tradeProposal: { icon: FiRepeat, tone: "bg-blue-50 text-blue-600", label: "Trades" },
-  waiverResult: { icon: FiInbox, tone: "bg-orange-50 text-orange-600", label: "Waivers" },
-  announcement: { icon: FiShield, tone: "bg-amber-50 text-amber-700", label: "Commissioner" },
-  system: { icon: FiShield, tone: "bg-amber-50 text-amber-700", label: "Commissioner" },
-  leagueInvite: { icon: FiMail, tone: "bg-violet-50 text-violet-600", label: "Invite" },
-  lineupReminder: { icon: FiClipboard, tone: "bg-brand-soft text-brand-dark", label: "Lineup" },
+// PDF page 29: the icon sits in a plain grey circle.
+export const TYPE_STYLE: Record<NotificationType, { icon: typeof FiBell; label: string }> = {
+  freeAgency: { icon: FiEdit2, label: "Free agency" },
+  tradeProposal: { icon: HiOutlineArrowsRightLeft, label: "Trades" },
+  waiverResult: { icon: FiInbox, label: "Waivers" },
+  announcement: { icon: FiShield, label: "Commissioner" },
+  system: { icon: FiShield, label: "Commissioner" },
+  leagueInvite: { icon: FiMail, label: "Invite" },
+  lineupReminder: { icon: FiClipboard, label: "Lineup" },
 };
 
 export function timeAgo(iso: string) {
@@ -83,18 +85,26 @@ export function useOpenNotification(onOpened?: () => void) {
   };
 }
 
-/** One notification: type icon, message, type and time, unread dot and tint. */
+/**
+ * One notification.
+ * - Screen (PDF page 29): type icon in a grey circle, title with the unread
+ *   dot after it, the message, then type and time.
+ * - Dashboard card (page 33, `dashboard`): no icon; the dot sits before the
+ *   title.
+ * Unread items have a light green background.
+ */
 export function NotificationRow({
   n,
   onOpen,
-  compact = false,
+  dashboard = false,
 }: {
   n: AppNotification;
   onOpen: (n: AppNotification) => void;
-  compact?: boolean;
+  dashboard?: boolean;
 }) {
   const style = TYPE_STYLE[n.type] ?? TYPE_STYLE.system;
   const Icon = style.icon;
+  const dot = <span aria-label="Unread" className="block h-2 w-2 shrink-0 rounded-full bg-brand-cta" />;
   return (
     <button
       type="button"
@@ -103,17 +113,22 @@ export function NotificationRow({
         n.unread ? "bg-brand-cta/[0.07]" : ""
       }`}
     >
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${style.tone}`}>
-        <Icon className="h-4 w-4" />
-      </span>
+      {dashboard ? null : (
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-dark">
+          <Icon className="h-4 w-4" />
+        </span>
+      )}
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-brand-dark">{n.title}</span>
-        <span className={`mt-0.5 block text-xs text-brand-dark/80 ${compact ? "truncate" : ""}`}>{n.detail}</span>
+        <span className="flex items-center gap-2">
+          {dashboard && n.unread ? dot : null}
+          <span className="min-w-0 text-sm font-semibold text-brand-dark">{n.title}</span>
+          {!dashboard && n.unread ? <span className="ml-auto">{dot}</span> : null}
+        </span>
+        <span className="mt-0.5 block text-xs text-brand-dark/80">{n.detail}</span>
         <span className="mt-1 block text-[11px] text-brand-muted">
           {style.label} · {timeAgo(n.createdAt)}
         </span>
       </span>
-      {n.unread ? <span aria-label="Unread" className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-brand-cta" /> : null}
     </button>
   );
 }
