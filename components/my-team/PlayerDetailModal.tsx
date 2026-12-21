@@ -56,6 +56,29 @@ function seasonStatus(
   return "Guaranteed";
 }
 
+/** A game's shooting line as a whole percent, or a dash with no attempts. */
+const pct = (makes: number, attempts: number) =>
+  attempts > 0 ? ((makes / attempts) * 100).toFixed(1) : "—";
+
+/**
+ * V6 (client notes page 40) — the recent game log shows all nine categories,
+ * not only points, rebounds and assists.
+ */
+const GAME_LOG_COLUMNS: {
+  label: string;
+  value: (row: PlayerGameLogRow) => string | number;
+}[] = [
+  { label: "PTS", value: (row) => row.pts },
+  { label: "REB", value: (row) => row.reb },
+  { label: "AST", value: (row) => row.ast },
+  { label: "STL", value: (row) => row.stl },
+  { label: "BLK", value: (row) => row.blk },
+  { label: "3PM", value: (row) => row.threes },
+  { label: "FG%", value: (row) => pct(row.fgm, row.fga) },
+  { label: "FT%", value: (row) => pct(row.ftm, row.fta) },
+  { label: "TO", value: (row) => row.to },
+];
+
 /** "W 108-104", or null for a game still being played. */
 function resultLabel(row: PlayerGameLogRow) {
   if (
@@ -384,7 +407,9 @@ export default function PlayerDetailModal({
                 )}
               </div>
 
-              <div className="flex flex-col gap-5 md:grid md:grid-cols-2">
+              {/* V6 (client notes page 40) — the game log carries all nine
+                  categories, so it takes the full width under the contract. */}
+              <div className="flex flex-col gap-5">
                 <div className="order-2 md:order-none">
                   <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.08em] text-brand-muted">
                     Contract Breakdown
@@ -417,6 +442,23 @@ export default function PlayerDetailModal({
                               </td>
                               <td className="py-1.5 text-right text-brand-dark">
                                 {money(season.salary)}
+                                {/* V6 (client notes page 40) — signed in-season:
+                                    this season's prorated salary beside the
+                                    full one. */}
+                                {season.seasonStartYear ===
+                                  data.seasonStartYear &&
+                                contract.signedSeasonStartYear ===
+                                  data.seasonStartYear &&
+                                contract.source === "signing" &&
+                                season.capHit > 0 &&
+                                season.capHit < season.salary ? (
+                                  <span
+                                    className="block text-[11px] text-brand-muted"
+                                    data-testid="prorated-salary"
+                                  >
+                                    {money(season.capHit)} prorated
+                                  </span>
+                                ) : null}
                               </td>
                               <td
                                 className={`py-1.5 text-right font-medium ${
@@ -444,14 +486,20 @@ export default function PlayerDetailModal({
                       No games synced yet.
                     </p>
                   ) : (
-                    <table className="w-full text-xs">
+                    <div className="overflow-x-auto">
+                    <table className="w-full min-w-[34rem] whitespace-nowrap text-xs">
                       <thead>
                         <tr className="text-[10px] uppercase text-brand-muted">
                           <th className="text-left font-semibold">Date</th>
                           <th className="text-left font-semibold">Opp</th>
-                          <th className="text-center font-semibold">PTS</th>
-                          <th className="text-center font-semibold">REB</th>
-                          <th className="text-center font-semibold">AST</th>
+                          {GAME_LOG_COLUMNS.map(({ label }) => (
+                            <th
+                              key={label}
+                              className="px-1 text-center font-semibold"
+                            >
+                              {label}
+                            </th>
+                          ))}
                           <th className="text-right font-semibold">Result</th>
                         </tr>
                       </thead>
@@ -468,9 +516,14 @@ export default function PlayerDetailModal({
                                   ? `${row.isHome ? "vs" : "@"} ${row.opponent}`
                                   : "—"}
                               </td>
-                              <td className="py-1.5 text-center">{row.pts}</td>
-                              <td className="py-1.5 text-center">{row.reb}</td>
-                              <td className="py-1.5 text-center">{row.ast}</td>
+                              {GAME_LOG_COLUMNS.map(({ label, value }) => (
+                                <td
+                                  key={label}
+                                  className="px-1 py-1.5 text-center"
+                                >
+                                  {value(row)}
+                                </td>
+                              ))}
                               <td
                                 className={`py-1.5 text-right font-medium ${
                                   result === null
@@ -487,6 +540,7 @@ export default function PlayerDetailModal({
                         })}
                       </tbody>
                     </table>
+                    </div>
                   )}
                 </div>
               </div>
