@@ -8,6 +8,8 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiHelpCircle,
+  FiLifeBuoy,
+  FiMessageSquare,
   FiHome,
   FiLogOut,
   FiRepeat,
@@ -317,11 +319,37 @@ export default function UserMenu() {
                 </button>
                 <button
                   type="button"
-                  onClick={closeMenu}
+                  onClick={() => {
+                    closeMenu();
+                    router.push("/settings/help");
+                  }}
                   className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-brand-dark transition hover:bg-brand-soft"
                 >
                   <FiHelpCircle className="h-4 w-4 text-brand-muted" />
                   Help &amp; Support
+                </button>
+                {/* V6 (page 42): the support pages. */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMenu();
+                    router.push("/settings/ticket");
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-brand-dark transition hover:bg-brand-soft"
+                >
+                  <FiLifeBuoy className="h-4 w-4 text-brand-muted" />
+                  Submit a Ticket
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMenu();
+                    router.push("/settings/suggestions");
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-brand-dark transition hover:bg-brand-soft"
+                >
+                  <FiMessageSquare className="h-4 w-4 text-brand-muted" />
+                  Suggestions
                 </button>
                 <button
                   type="button"

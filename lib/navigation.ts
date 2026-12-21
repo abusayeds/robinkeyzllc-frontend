@@ -30,6 +30,8 @@ import {
   FiShield,
   FiFileText,
   FiInfo,
+  FiLifeBuoy,
+  FiMessageSquare,
 } from "react-icons/fi";
 import { RiExchangeFundsLine } from "react-icons/ri";
 import {
@@ -59,6 +61,9 @@ export type NavSection = {
 export const settingsChildren: NavItem[] = [
   { label: "Profile", href: "/settings/profile", icon: FiUser },
   { label: "Help & Support", href: "/settings/help", icon: FiHelpCircle },
+  // V6 (page 42): the support pages.
+  { label: "Submit a Ticket", href: "/settings/ticket", icon: FiLifeBuoy },
+  { label: "Suggestions", href: "/settings/suggestions", icon: FiMessageSquare },
   { label: "Privacy Policy", href: "/settings/privacy", icon: FiShield },
   { label: "Term & Conditions", href: "/settings/terms", icon: FiFileText },
   { label: "About Us", href: "/settings/about", icon: FiInfo },
@@ -306,6 +311,17 @@ export const adminNav: NavSection[] = [
         href: "/platform/nba-data",
         icon: LuRefreshCw,
       },
+      // V6 (page 42): what users send from the support pages.
+      {
+        label: "Support Tickets",
+        href: "/platform/support-tickets",
+        icon: FiLifeBuoy,
+      },
+      {
+        label: "Suggestions",
+        href: "/platform/suggestions",
+        icon: FiMessageSquare,
+      },
     ],
   },
   {
@@ -319,7 +335,12 @@ export const adminNav: NavSection[] = [
         label: "Settings",
         href: "/settings",
         icon: MdOutlineSettings,
-        children: settingsChildren,
+        // The Super Admin reads tickets and suggestions under Platform, so
+        // the pages that send them are left out of his dropdown.
+        children: settingsChildren.filter(
+          (c) =>
+            c.href !== "/settings/ticket" && c.href !== "/settings/suggestions",
+        ),
       },
     ],
   },
@@ -383,6 +404,10 @@ export const pageSubtitles: Record<string, string> = {
   "/settings/privacy": "The privacy policy for this league.",
   "/settings/terms": "The terms and conditions for this league.",
   "/settings/about": "About this league.",
+  "/settings/ticket": "Report a bug or a problem.",
+  "/settings/suggestions": "Send feedback and ideas.",
+  "/platform/support-tickets": "Tickets users have submitted.",
+  "/platform/suggestions": "Feedback and ideas users have sent.",
 };
 
 export const pageTitles: Record<string, string> = {
@@ -436,4 +461,8 @@ export const pageTitles: Record<string, string> = {
   "/settings/privacy": "Privacy Policy",
   "/settings/terms": "Term & Conditions",
   "/settings/about": "About Us",
+  "/settings/ticket": "Submit a Ticket",
+  "/settings/suggestions": "Suggestions",
+  "/platform/support-tickets": "Support Tickets",
+  "/platform/suggestions": "Suggestions",
 };

@@ -9,6 +9,8 @@ import PlatformSalaryCapPage from "@/components/platform/PlatformSalaryCapPage";
 import PlatformContractsPage from "@/components/platform/PlatformContractsPage";
 import NbaDataSyncPage from "@/components/platform/NbaDataSyncPage";
 import SettingsPage from "@/components/settings/SettingsPage";
+import SupportTicketsPage from "@/components/platform/SupportTicketsPage";
+import PlatformSuggestionsPage from "@/components/platform/PlatformSuggestionsPage";
 import PagePlaceholder from "@/components/ui/PagePlaceholder";
 
 /** Sub-routes under /platform — the empty key is the section index. */
@@ -22,6 +24,8 @@ const PAGES: Record<string, () => ReactElement> = {
   "salary-cap": () => <PlatformSalaryCapPage />,
   contracts: () => <PlatformContractsPage />,
   "nba-data": () => <NbaDataSyncPage />,
+  "support-tickets": () => <SupportTicketsPage />,
+  suggestions: () => <PlatformSuggestionsPage />,
   // The platform admin gets the profile card only. The other tabs are the
   // information pages of one league, and there is no league here.
   settings: () => <SettingsPage tab="profile" />,

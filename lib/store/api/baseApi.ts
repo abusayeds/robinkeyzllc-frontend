@@ -83,6 +83,8 @@ export const baseApi = createApi({
     "Invites",
     "MyInvites",
     "PlayerImport",
+    "SupportTickets",
+    "Suggestions",
     "Rosters",
     "Salaries",
     "FreeAgency",
