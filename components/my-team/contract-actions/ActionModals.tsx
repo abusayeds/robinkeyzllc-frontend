@@ -6,6 +6,7 @@ import {
   useConvertTwoWayMutation,
   useDecideTeamOptionMutation,
   useDraftPickOptionsQuery,
+  useEndTenDayMutation,
   useOfferSheetQuery,
   useQualifyingOfferMutation,
   useRespondOfferSheetMutation,
@@ -259,6 +260,51 @@ export function QualifyingOfferModal({
 }
 
 // -------------------------------------------------------------- 3.7 Convert
+/** A 10-day contract ends at midnight ET after its 10th day: show that day. */
+export const tenDayLastDay = (endsAt: string) =>
+  new Date(Date.parse(endsAt) - 1).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "America/New_York",
+  });
+
+/** V6 (page 13): end a 10-day contract early to open his roster spot. */
+export function EndTenDayModal({
+  contractId,
+  endsAt,
+  ...base
+}: Base & { contractId: number; endsAt: string | null }) {
+  const [error, setError] = useState<string | null>(null);
+  const [end, { isLoading }] = useEndTenDayMutation();
+
+  const confirm = async () => {
+    setError(null);
+    try {
+      await end({ leagueId: base.leagueId, contractId }).unwrap();
+      base.onDone(`${base.playerName}'s 10-day contract has ended. He is back in free agency.`);
+      base.onClose();
+    } catch (e) {
+      setError(getApiErrorMessage(e, "The 10-day contract could not be ended."));
+    }
+  };
+
+  return (
+    <ActionDialog
+      testId="end-ten-day-modal"
+      title={`End ${base.playerName}'s 10-day contract`}
+      subtitle="He returns to free agency and his standard roster spot opens."
+      onClose={base.onClose}
+      confirmLabel="End 10-Day Contract"
+      onConfirm={() => void confirm()}
+      busy={isLoading}
+      error={error}
+    >
+      <Facts rows={[{ label: "Last day", value: endsAt ? tenDayLastDay(endsAt) : "—" }]} />
+    </ActionDialog>
+  );
+}
+
 export function ConvertModal(base: Base) {
   const [years, setYears] = useState(1);
   const [salary, setSalary] = useState("");

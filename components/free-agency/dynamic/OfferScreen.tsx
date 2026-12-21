@@ -45,6 +45,7 @@ const OFFERABLE: DfaContractType[] = [
   "partiallyGuaranteed",
   "veteranMinimum",
   "twoWay",
+  "tenDay",
 ];
 
 /** V6 (page 20): the amount moves in $100K steps. */
@@ -178,7 +179,9 @@ export default function OfferScreen({
   const p: OfferPreview | undefined = checked ?? lastCheck;
   const legalPcts = p?.legalChangePcts ?? screen?.legalChangePcts ?? [0];
   const rules = p?.rules ?? screen?.rules;
-  const minimumDeal = funding === "minimum" || contractType === "veteranMinimum";
+  const tenDayDeal = contractType === "tenDay";
+  const minimumDeal = funding === "minimum" || contractType === "veteranMinimum" || tenDayDeal;
+  const tenDay = screen?.tenDay;
   const own = screen?.kind === "ownWindow";
   const option: FundingOption | undefined = screen?.fundingOptions.find((o) => o.funding === funding);
 
@@ -222,7 +225,21 @@ export default function OfferScreen({
     }
   };
 
+  // V6 (page 13): a 10-day deal is one payment of his prorated minimum.
+  const fillTenDay = () => {
+    if (!tenDay) return;
+    setYears(1);
+    setPlayerOption(false);
+    setTeamOption(false);
+    setSalaries([tenDay.pay]);
+    setGuaranteed([0]);
+    setShape("flat");
+    setChangePct(0);
+    setCapNote(null);
+  };
+
   const onYears = (n: number, minimum = minimumDeal) => {
+    if (tenDayDeal) return;
     setYears(n);
     // V6: no options on a 1-year deal.
     if (n === 1) {
@@ -261,17 +278,34 @@ export default function OfferScreen({
       fillMinimum(n, f);
       return;
     }
-    if (contractType === "veteranMinimum") {
+    if (contractType === "veteranMinimum" || tenDayDeal) {
       setContractType("standard");
       setEdited(false);
       middledFor.current = null;
+    }
+    if (tenDayDeal) {
+      setYears(n);
+      layAverage(averageOf(salaries), n);
+      return;
     }
     if (n !== years) onYears(n, false);
     else if (minimumDeal) layAverage(averageOf(salaries), n);
   };
 
   const onContractType = (t: DfaContractType) => {
+    if (t === "tenDay" && !tenDay?.available) return;
     setContractType(t);
+    if (t === "tenDay") {
+      if (screen?.fundingOptions.some((o) => o.funding === "minimum")) setFunding("minimum");
+      fillTenDay();
+      return;
+    }
+    if (tenDayDeal) {
+      // Back from a 10-day deal: the amount follows the middle again.
+      setEdited(false);
+      middledFor.current = null;
+      if (t !== "veteranMinimum") layAverage(averageOf(salaries), years);
+    }
     if (t === "veteranMinimum") {
       const minOpt = screen?.fundingOptions.find((o) => o.funding === "minimum");
       if (minOpt) setFunding("minimum");
@@ -596,8 +630,9 @@ export default function OfferScreen({
                     key={n}
                     type="button"
                     onClick={() => onYears(n)}
+                    disabled={tenDayDeal && n !== 1}
                     aria-pressed={years === n}
-                    className={`rounded-lg border px-2 py-2 text-center ${
+                    className={`rounded-lg border px-2 py-2 text-center disabled:cursor-not-allowed disabled:opacity-40 ${
                       years === n
                         ? "border-brand-cta bg-brand-cta/10 text-brand-dark"
                         : "border-brand-border text-brand-dark hover:bg-brand-soft"
@@ -645,13 +680,23 @@ export default function OfferScreen({
             <label className={`${fieldLabel} mt-3`}>
               Contract type
               <select className={input} value={contractType} onChange={(e) => onContractType(e.target.value as DfaContractType)}>
-                {OFFERABLE.map((t) => (
-                  <option key={t} value={t}>
+                {OFFERABLE.filter((t) => t !== "tenDay" || tenDay).map((t) => (
+                  <option key={t} value={t} disabled={t === "tenDay" && !tenDay?.available}>
                     {CONTRACT_TYPE_LABEL[t]}
                   </option>
                 ))}
               </select>
             </label>
+            {tenDayDeal && tenDay ? (
+              <p className="mt-1 text-xs text-brand-muted" data-testid="ten-day-note">
+                10 calendar days, counting the day it is signed. Pays his minimum prorated: {money(tenDay.pay)}. Signed with the
+                Veteran Minimum exception. He decides 12 hours after the first offer if it is a 10-day offer.
+              </p>
+            ) : tenDay && !tenDay.available && tenDay.why && screen.mode === "inSeason" ? (
+              <p className="mt-1 text-xs text-brand-muted" data-testid="ten-day-why">
+                10-Day: {tenDay.why}
+              </p>
+            ) : null}
           </Step>
 
           {/* Step 3 */}
@@ -744,7 +789,7 @@ export default function OfferScreen({
               <tbody>
                 {salaries.map((s, i) => (
                   <tr key={i} className="border-b border-brand-border">
-                    <td className="py-1.5 text-brand-muted">{seasonLabel(screen.seasonStartYear + i)}</td>
+                    <td className="py-1.5 text-brand-muted">{tenDayDeal ? "10 days" : seasonLabel(screen.seasonStartYear + i)}</td>
                     <td className="py-1.5 text-right text-brand-dark">{money(s)}</td>
                     {contractType === "partiallyGuaranteed" ? (
                       <td className="py-1 pl-2">

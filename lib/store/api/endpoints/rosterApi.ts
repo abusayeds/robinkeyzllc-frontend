@@ -51,6 +51,8 @@ export type RosterPlayer = {
     endSeasonStartYear: number;
     years: number;
     rfaOnExpiry: boolean;
+    /** V6 (page 13): set only on a 10-day contract. */
+    endsAt?: string | null;
     seasons: ContractSeason[];
   } | null;
   /** Null when he has no contract this season — not the same as zero. */

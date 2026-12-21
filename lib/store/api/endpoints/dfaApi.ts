@@ -23,7 +23,8 @@ export type DfaContractType =
   | "partiallyGuaranteed"
   | "veteranMinimum"
   | "rookieScale"
-  | "twoWay";
+  | "twoWay"
+  | "tenDay";
 
 export type DfaOfferStatus =
   | "sent"
@@ -82,6 +83,7 @@ export const CONTRACT_TYPE_LABEL: Record<DfaContractType, string> = {
   veteranMinimum: "Veteran minimum",
   rookieScale: "Rookie scale",
   twoWay: "Two-way",
+  tenDay: "10-Day",
 };
 
 export type TeamLite = { id: number; name: string; abbr: string; logo: string | null };
@@ -327,9 +329,22 @@ export type OfferScreen = {
     barred: boolean;
   };
   myOffer: OwnOffer | null;
+  /** V6 (page 13): 10-day contracts, in-season only. */
+  tenDay?: TenDayInfo;
   previousOffers?: PreviousOffer[];
   groups: GroupLite[];
   checklist: { label: string; ok: boolean }[];
+};
+
+export type TenDayInfo = {
+  available: boolean;
+  why: string | null;
+  pay: number;
+  days: number;
+  opensAt: string;
+  lastDayAt: string;
+  signedWithTeam: number;
+  limit: number;
 };
 
 export type OfferInput = {

@@ -13,6 +13,7 @@ import DpeRequestModal from "../DpeRequestModal";
 import type { ActionChoice } from "./ContractActionMenu";
 import {
   ConvertModal,
+  EndTenDayModal,
   OfferSheetMatchModal,
   QualifyingOfferModal,
   RenounceModal,
@@ -112,6 +113,14 @@ export default function ContractActionHost({
         />
       );
     }
+    case "endTenDay":
+      return (
+        <EndTenDayModal
+          {...base}
+          contractId={Number(detail.contractId)}
+          endsAt={typeof detail.endsAt === "string" ? detail.endsAt : null}
+        />
+      );
     case "extension":
       if (!dfaStatus) return null;
       return dfaStatus.style === "dynamic" ? (

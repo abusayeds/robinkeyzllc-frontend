@@ -4,6 +4,7 @@ import type { ApiResponse } from "../types";
 /** V6 Part 3 — the Contracts page action menu. */
 export type ActionKey =
   | "waive"
+  | "endTenDay"
   | "trade"
   | "tradeBlock"
   | "extension"
@@ -193,6 +194,15 @@ export const contractActionsApi = baseApi.injectEndpoints({
       invalidatesTags: (_r, _e, { leagueId }) => touched(leagueId),
     }),
 
+    /** V6 (page 13): end a 10-day contract early; he returns to free agency. */
+    endTenDay: builder.mutation<unknown, { leagueId: number; contractId: number }>({
+      query: ({ leagueId, contractId }) => ({
+        url: `/leagues/${leagueId}/dfa/ten-day/${contractId}/end`,
+        method: "POST",
+      }),
+      invalidatesTags: (_r, _e, { leagueId }) => [...touched(leagueId), "Dfa" as const],
+    }),
+
     acceptQualifyingOffer: builder.mutation<
       unknown,
       { leagueId: number; leaguePlayerId: number }
@@ -216,4 +226,5 @@ export const {
   useOfferSheetQuery,
   useRespondOfferSheetMutation,
   useAcceptQualifyingOfferMutation,
+  useEndTenDayMutation,
 } = contractActionsApi;

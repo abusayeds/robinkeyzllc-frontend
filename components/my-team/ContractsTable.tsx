@@ -9,6 +9,7 @@ import type {
 import { money } from "@/lib/money";
 import type { CapHoldRow } from "@/lib/store/api/endpoints/salaryApi";
 import CapHoldList from "./CapHoldList";
+import { tenDayLastDay } from "./contract-actions/ActionModals";
 
 const short = (value: number) => {
   if (Math.abs(value) >= 1_000_000)
@@ -203,6 +204,14 @@ export default function ContractsTable({
                     {player.slotType === "twoWay" ? (
                       <span className="inline-flex shrink-0 rounded bg-brand-dark/10 px-1 py-0.5 text-[10px] font-bold text-brand-dark">
                         TW
+                      </span>
+                    ) : null}
+                    {player.contract?.type === "tenDay" ? (
+                      <span
+                        className="inline-flex shrink-0 rounded bg-brand-dark/10 px-1 py-0.5 text-[10px] font-bold text-brand-dark"
+                        title={`10-day contract${player.contract.endsAt ? `, last day ${tenDayLastDay(player.contract.endsAt)}` : ""}`}
+                      >
+                        10-Day
                       </span>
                     ) : null}
                     {player.contract?.rfaOnExpiry ? (
