@@ -67,7 +67,7 @@ export type ImportPreview = {
   uploadedBy: { id: number; name: string } | null;
   rows: ImportRow[];
   ignoredColumns: string[];
-  /** Dynamic FA §17: last season's team records from the Previous Record column. */
+  /** Last season's team records from the previous_year column (V6 page 42). */
   previousRecords?: {
     seasonStartYear: number;
     teams: { team: { id: number; name: string; abbr: string }; record: string | null }[];
@@ -154,6 +154,32 @@ export const playerImportApi = baseApi.injectEndpoints({
       ],
     }),
 
+    /** V6 import page: creates players for several unmatched rows at once. */
+    createImportPlayers: builder.mutation<
+      ImportPreview & {
+        created: number;
+        skipped: { lineNumber: number; message: string }[];
+      },
+      { leagueId: number; batchId: number; rowIds: number[] }
+    >({
+      query: ({ leagueId, batchId, rowIds }) => ({
+        url: `/leagues/${leagueId}/import/${batchId}/create-players`,
+        method: "POST",
+        body: { rowIds },
+      }),
+      transformResponse: (
+        r: ApiResponse<
+          ImportPreview & {
+            created: number;
+            skipped: { lineNumber: number; message: string }[];
+          }
+        >,
+      ) => unwrap(r),
+      invalidatesTags: (_result, _error, { leagueId }) => [
+        { type: "PlayerImport" as const, id: leagueId },
+      ],
+    }),
+
     confirmImport: builder.mutation<
       ImportPreview,
       { leagueId: number; batchId: number }
@@ -198,6 +224,7 @@ export const {
   useCurrentImportQuery,
   useUploadImportMutation,
   useResolveImportRowMutation,
+  useCreateImportPlayersMutation,
   useConfirmImportMutation,
   useDiscardImportMutation,
   useLazySearchPlayersQuery,

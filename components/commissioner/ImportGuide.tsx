@@ -124,6 +124,10 @@ const OPTIONAL_COLUMNS: { name: string; note: string }[] = [
     name: "signed_season",
     note: "only if the contract was signed this season (for example, 2026-27). This uses up that team's exception, and hard-cap rules apply.",
   },
+  {
+    name: "previous_year",
+    note: "the team's win-loss record last season, such as 120-85. One record per team: fill it on at least one of the team's rows, and every row that has it must show the same record. Free agency team strength uses it in the league's first Avora season.",
+  },
 ];
 
 const TAGS: { tag: string; meaning: string; example: string }[] = [

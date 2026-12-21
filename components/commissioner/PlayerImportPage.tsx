@@ -22,12 +22,14 @@ import {
   seasonLabel,
   seasonsOf,
   useConfirmImportMutation,
+  useCreateImportPlayersMutation,
   useCurrentImportQuery,
   useDiscardImportMutation,
   useLazySearchPlayersQuery,
   useResolveImportRowMutation,
   useUploadImportMutation,
   type ImportRow,
+  type NameMatchStatus,
   type PlayerCandidate,
 } from "@/lib/store/api/endpoints/playerImportApi";
 import { canManageLeague } from "@/lib/store/features/activeLeagueSlice";
@@ -46,6 +48,9 @@ const errorText = (error: unknown, fallback: string) => {
  * tidied-up value would make a row they need to find look like one they do
  * not.
  */
+/** V6 import page: the resolve section's filters. */
+type ResolveFilter = "all" | Exclude<NameMatchStatus, "matched">;
+
 function SeasonCell({ raw }: { raw: string }) {
   const value = raw.trim();
   if (!value) return <span className="text-brand-border">—</span>;
@@ -223,6 +228,11 @@ export default function PlayerImportPage() {
   const [resolveRow, { isLoading: resolving }] = useResolveImportRowMutation();
   const [confirmImport, { isLoading: confirming }] = useConfirmImportMutation();
   const [discardImport, { isLoading: discarding }] = useDiscardImportMutation();
+  const [createPlayers, { isLoading: creating }] =
+    useCreateImportPlayersMutation();
+  const [filter, setFilter] = useState<ResolveFilter>("all");
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [notice, setNotice] = useState<string | null>(null);
 
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -236,7 +246,49 @@ export default function PlayerImportPage() {
     [preview],
   );
 
-  const busy = uploading || resolving || confirming || discarding;
+  const busy = uploading || resolving || confirming || discarding || creating;
+
+  const shownRows = blockingRows.filter(
+    (row) => filter === "all" || row.matchStatus === filter,
+  );
+  // Only rows still waiting on a player can be created from.
+  const selectable = shownRows.filter((row) => row.matchStatus !== "matched");
+  const chosen = selectable.filter((row) => selected.has(row.id));
+  const allChosen = selectable.length > 0 && chosen.length === selectable.length;
+
+  const toggle = (rowId: number) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowId)) next.delete(rowId);
+      else next.add(rowId);
+      return next;
+    });
+
+  const createChosen = async () => {
+    if (!leagueId || !preview || chosen.length === 0) return;
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await createPlayers({
+        leagueId,
+        batchId: preview.id,
+        rowIds: chosen.map((row) => row.id),
+      }).unwrap();
+      setSelected(new Set());
+      setNotice(
+        `${result.created} player${result.created === 1 ? "" : "s"} created.`,
+      );
+      if (result.skipped.length) {
+        setError(
+          result.skipped
+            .map((s) => `Line ${s.lineNumber}: ${s.message}`)
+            .join(" "),
+        );
+      }
+    } catch (e) {
+      setError(errorText(e, "Those players could not be created."));
+    }
+  };
 
   const ingest = async (file: File) => {
     if (!leagueId) return;
@@ -369,6 +421,13 @@ export default function PlayerImportPage() {
         </div>
       ) : null}
 
+      {notice ? (
+        <div className="flex items-start gap-2 rounded-lg bg-brand-cta/10 px-4 py-2.5 text-sm text-brand-cta-dark">
+          <FiCheck className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{notice}</span>
+        </div>
+      ) : null}
+
       {done !== null ? (
         <div className="rounded-xl border border-brand-border bg-white p-8 text-center shadow-card">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-cta/15 text-brand-cta-dark">
@@ -486,7 +545,9 @@ export default function PlayerImportPage() {
             {preview.previousRecords ? (
               <div className="mt-3 rounded-lg border border-brand-border px-3 py-2 text-xs">
                 <p className="font-semibold text-brand-dark">
-                  Previous Record ({seasonLabel(preview.previousRecords.seasonStartYear)}): ranks teams for free agency in year one
+                  Last season&rsquo;s records (previous_year,{" "}
+                  {seasonLabel(preview.previousRecords.seasonStartYear)}): one
+                  per team, used for free agency team strength in year one
                 </p>
                 <p className="mt-1 text-brand-muted">
                   {preview.previousRecords.teams
@@ -536,9 +597,23 @@ export default function PlayerImportPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-brand-border bg-white shadow-card">
+          <section className="overflow-hidden rounded-xl border border-brand-border bg-white shadow-card">
+            <div className="flex items-center justify-between gap-3 border-b border-brand-border px-4 py-3">
+              <h2 className="text-base font-semibold text-brand-dark">
+                Preview
+              </h2>
+              <span className="text-xs text-brand-muted">
+                {preview.rowCount} row{preview.rowCount === 1 ? "" : "s"}
+              </span>
+            </div>
+            {/* Scrolls on its own, so the resolve section below stays one
+                short scroll away however long the file is. */}
+            <div
+              data-testid="import-preview-scroll"
+              className="max-h-[60vh] overflow-auto"
+            >
             <table className="w-full min-w-[960px] text-sm">
-              <thead className="bg-brand-soft/60 text-left text-[11px] font-semibold uppercase tracking-wide text-brand-muted">
+              <thead className="sticky top-0 z-10 bg-brand-soft text-left text-[11px] font-semibold uppercase tracking-wide text-brand-muted">
                 <tr>
                   <th className="px-3 py-2.5">Line</th>
                   <th className="px-3 py-2.5">Team</th>
@@ -613,20 +688,101 @@ export default function PlayerImportPage() {
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          </section>
 
           {blockingRows.length > 0 ? (
-            <div className="space-y-3">
+            <section data-testid="import-resolve" className="space-y-3">
               <h2 className="text-base font-semibold text-brand-dark">
                 {blockingRows.length} row
                 {blockingRows.length === 1 ? "" : "s"} to resolve
               </h2>
-              {blockingRows.map((row) => (
+
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ["all", "All", blockingRows.length],
+                    [
+                      "needsReview",
+                      "Needs review",
+                      blockingRows.filter((r) => r.matchStatus === "needsReview")
+                        .length,
+                    ],
+                    [
+                      "notFound",
+                      "Player not found",
+                      blockingRows.filter((r) => r.matchStatus === "notFound")
+                        .length,
+                    ],
+                  ] as const
+                ).map(([key, label, count]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setFilter(key)}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                      filter === key
+                        ? "border-brand-dark bg-brand-dark text-white"
+                        : "border-brand-border bg-white text-brand-dark hover:bg-brand-soft"
+                    }`}
+                  >
+                    {label} {count}
+                  </button>
+                ))}
+              </div>
+
+              {selectable.length > 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-border bg-white px-4 py-2.5 shadow-card">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-brand-dark">
+                    <input
+                      type="checkbox"
+                      checked={allChosen}
+                      onChange={() =>
+                        setSelected(
+                          allChosen
+                            ? new Set()
+                            : new Set(selectable.map((row) => row.id)),
+                        )
+                      }
+                      className="h-4 w-4 accent-brand-cta"
+                    />
+                    Select all ({selectable.length})
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => void createChosen()}
+                    disabled={chosen.length === 0 || busy}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-brand-cta px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-cta-dark disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <FiUserPlus className="h-3.5 w-3.5" />
+                    {creating
+                      ? "Creating…"
+                      : `Create ${chosen.length} player${chosen.length === 1 ? "" : "s"}`}
+                  </button>
+                </div>
+              ) : null}
+
+              {shownRows.length === 0 ? (
+                <p className="text-sm text-brand-muted">
+                  No rows in this filter.
+                </p>
+              ) : null}
+
+              {shownRows.map((row) => (
                 <div
                   key={row.id}
                   className="space-y-3 rounded-xl border border-brand-border bg-white p-4 shadow-card"
                 >
                   <div className="flex flex-wrap items-center gap-2">
+                    {row.matchStatus !== "matched" ? (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select line ${row.lineNumber}`}
+                        checked={selected.has(row.id)}
+                        onChange={() => toggle(row.id)}
+                        className="h-4 w-4 accent-brand-cta"
+                      />
+                    ) : null}
                     <span className="text-xs font-semibold text-brand-muted">
                       Line {row.lineNumber}
                     </span>
@@ -669,7 +825,7 @@ export default function PlayerImportPage() {
                   ) : null}
                 </div>
               ))}
-            </div>
+            </section>
           ) : null}
 
           <div className="sticky bottom-20 z-30 -mx-4 -mb-4 border-t border-brand-border bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:-mb-6 sm:px-6 lg:bottom-0 lg:-mx-8 lg:-mb-8 lg:px-8">
