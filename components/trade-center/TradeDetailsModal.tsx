@@ -30,8 +30,17 @@ const nameOf = (asset: TradeAsset) =>
   asset.player?.name ?? asset.pick?.label ?? asset.exception?.label ?? "Asset";
 
 /** What goes under an asset's name: the position, the pick's terms, or the room. */
-const detailOf = (asset: TradeAsset) => {
-  if (asset.player) return asset.player.position ?? "";
+const detailOf = (asset: TradeAsset, receiving = false) => {
+  // V6 5.2 — how the receiving team takes him in, when not by matching.
+  if (asset.player)
+    return [
+      asset.player.position,
+      receiving && asset.takeInLabel
+        ? `Taken in with the ${asset.takeInLabel}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   if (asset.pick) {
     const terms = asset.pick.protection?.label;
     const via =
@@ -53,9 +62,12 @@ const capLabel = (difference: number, isOver: boolean) =>
 function PieceList({
   pieces,
   onOpenPlayer,
+  receiving = false,
 }: {
   pieces: TradeAsset[];
   onOpenPlayer: (playerId: number) => void;
+  /** V6 5.2 — the receiving team's list says how it takes a player in. */
+  receiving?: boolean;
 }) {
   return (
     <ul className="space-y-1">
@@ -77,9 +89,9 @@ function PieceList({
             ) : (
               <span className="block truncate">{nameOf(piece)}</span>
             )}
-            {detailOf(piece) ? (
+            {detailOf(piece, receiving) ? (
               <span className="block truncate text-[10px] text-brand-muted">
-                {detailOf(piece)}
+                {detailOf(piece, receiving)}
               </span>
             ) : null}
           </span>
@@ -130,7 +142,11 @@ function LegAssetsCard({
             Receive
           </p>
           <div className="mt-1">
-            <PieceList pieces={receives} onOpenPlayer={onOpenPlayer} />
+            <PieceList
+              pieces={receives}
+              onOpenPlayer={onOpenPlayer}
+              receiving
+            />
           </div>
         </div>
       ) : null}

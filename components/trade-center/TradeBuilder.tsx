@@ -150,7 +150,10 @@ export default function TradeBuilder({
   const retarget = (asset: PickedAsset, toTeamId: number) =>
     setPicked((prev) =>
       prev.map((other) =>
-        assetKey(other) === assetKey(asset) ? { ...other, toTeamId } : other,
+        // V6 5.2 — a new receiver has its own exceptions: start over.
+        assetKey(other) === assetKey(asset)
+          ? { ...other, toTeamId, takeInWith: null, takeInDpeId: null }
+          : other,
       ),
     );
 
@@ -227,6 +230,27 @@ export default function TradeBuilder({
       ),
     );
 
+  // V6 5.2 — "Take in with": "" is salary matching, "dpe:<id>" a Disabled
+  // Player Exception, anything else the exception's kind.
+  const takeIn = (asset: PickedAsset, value: string) =>
+    setPicked((prev) =>
+      prev.map((other) =>
+        assetKey(other) === assetKey(asset)
+          ? value.startsWith("dpe:")
+            ? {
+                ...other,
+                takeInWith: "disabledPlayer",
+                takeInDpeId: Number(value.slice(4)),
+              }
+            : {
+                ...other,
+                takeInWith: (value || null) as PickedAsset["takeInWith"],
+                takeInDpeId: null,
+              }
+          : other,
+      ),
+    );
+
   const addTeam = (teamId: number) => {
     setTeamIds((prev) =>
       prev.includes(teamId) || prev.length >= MAX_TEAMS
@@ -288,6 +312,9 @@ export default function TradeBuilder({
           protectionOutcome: asset.protectionOutcome ?? undefined,
           protectionFinalYear: asset.protectionFinalYear ?? undefined,
           protectionNote: asset.protectionNote ?? undefined,
+          // V6 5.2 — only on an incoming player taken in with an exception.
+          takeInWith: asset.takeInWith ?? undefined,
+          takeInDpeId: asset.takeInDpeId ?? undefined,
         })),
     }),
     [teamIds, picked],
@@ -457,6 +484,7 @@ export default function TradeBuilder({
             onRemoveAsset={removeAsset}
             onRetarget={retarget}
             onProtect={protect}
+            onTakeIn={takeIn}
             onOpenPlayer={setCardPlayerId}
             onRemoveTeam={() => removeTeam(team.id)}
             // Any partner can be swapped out, two-team deals included. Only

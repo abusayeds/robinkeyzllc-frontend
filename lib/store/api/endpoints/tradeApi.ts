@@ -92,6 +92,9 @@ export type TradeAsset = {
     position: string | null;
   } | null;
   exception: { id: number; label: string; remaining: number } | null;
+  /** V6 5.2 — taken in with a salary exception instead of matching. */
+  takeInWith?: TakeInKind | null;
+  takeInLabel?: string | null;
   /** Article 12 — a future pick is an asset in its own right here. */
   pick: {
     id: number;
@@ -161,6 +164,23 @@ export type TradeExceptionRow = {
 /** Rule 12.6 — what happens in the year a protection holds. */
 export type ProtectionOutcome = "rollover" | "convert" | "end";
 
+/** V6 5.2 — the salary exceptions a team can take a player in with. */
+export type TakeInKind =
+  | "nonTaxpayerMle"
+  | "roomException"
+  | "biAnnual"
+  | "disabledPlayer";
+
+/** One "Take in with" choice: a salary exception and what is left on it. */
+export type TakeInOption = {
+  /** The exception kind, or "dpe:<id>" for a Disabled Player Exception. */
+  key: string;
+  label: string;
+  remaining: number;
+  available: boolean;
+  why: string | null;
+};
+
 export type ProposeTradeInput = {
   assets: {
     kind: TradeAssetKind;
@@ -175,6 +195,9 @@ export type ProposeTradeInput = {
     protectionOutcome?: ProtectionOutcome;
     protectionFinalYear?: number;
     protectionNote?: string;
+    /** V6 5.2 — only on an incoming player; left out means matching. */
+    takeInWith?: TakeInKind;
+    takeInDpeId?: number;
   }[];
   message?: string;
 };
@@ -216,6 +239,10 @@ export type EvaluatedTeam = {
   twoWayAfter: number;
   maxTwoWay: number;
   lines: CapLine[];
+  /** V6 5.2 — salary taken in with exceptions, left out of matching. */
+  takenIn?: number;
+  /** V6 5.2 — the "Take in with" choices for this team's incoming players. */
+  takeInOptions?: TakeInOption[];
   /** Rule 5 — the most this team may take back, when salary matching is on. */
   maxIncoming: number | null;
   /** The rule that set the limit, e.g. "Taxpayer rule". */

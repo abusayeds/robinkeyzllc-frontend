@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { FiChevronDown, FiChevronRight, FiPlus, FiX } from "react-icons/fi";
-import type { EvaluatedTeam } from "@/lib/store/api/endpoints/tradeApi";
+import type {
+  EvaluatedTeam,
+  TakeInKind,
+} from "@/lib/store/api/endpoints/tradeApi";
 import { TIER_LABEL, type Tier } from "@/lib/store/api/endpoints/salaryApi";
 import TeamLogo from "@/components/ui/TeamLogo";
 
@@ -43,7 +46,17 @@ export type PickedAsset = {
   protectionOutcome?: ProtectionOutcome | null;
   protectionFinalYear?: number | null;
   protectionNote?: string | null;
+
+  /** V6 5.2 — the receiving team takes this player in with an exception. */
+  takeInWith?: TakeInKind | null;
+  takeInDpeId?: number | null;
 };
+
+/** V6 5.2 — the "Take in with" select's value for an asset. */
+export const takeInValue = (asset: PickedAsset) =>
+  asset.takeInWith === "disabledPlayer"
+    ? `dpe:${asset.takeInDpeId}`
+    : (asset.takeInWith ?? "");
 
 /**
  * Rule 12.5 — the covers owners actually use. Top-14 is "lottery protected"
@@ -124,6 +137,7 @@ export default function TeamPanel({
   onRemoveAsset,
   onRetarget,
   onProtect,
+  onTakeIn,
   onOpenPlayer,
   onRemoveTeam,
   canRemoveTeam,
@@ -143,6 +157,8 @@ export default function TeamPanel({
   onRetarget: (asset: PickedAsset, toTeamId: number) => void;
   /** Rules 12.5-12.7 — the pick's agreed terms changed on the card. */
   onProtect: (asset: PickedAsset, terms: ProtectionTerms) => void;
+  /** V6 5.2 — the owner chose how to take an incoming player in. */
+  onTakeIn: (asset: PickedAsset, value: string) => void;
   /** Opens a player's card from his name in the deal. */
   onOpenPlayer: (playerId: number) => void;
   onRemoveTeam: () => void;
@@ -228,8 +244,9 @@ export default function TeamPanel({
             {receiving.map((asset) => (
               <div
                 key={assetKey(asset)}
-                className="flex items-center justify-between gap-2 rounded-lg border border-brand-border px-3 py-2"
+                className="rounded-lg border border-brand-border px-3 py-2"
               >
+              <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   {asset.kind === "player" && asset.playerId !== undefined ? (
                     <button
@@ -254,6 +271,33 @@ export default function TeamPanel({
                 <span className="shrink-0 text-xs font-semibold text-brand-cta-dark">
                   + In
                 </span>
+              </div>
+              {asset.kind === "player" && evaluation?.takeInOptions ? (
+                <label className="mt-1.5 block text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-muted">
+                  Take in with
+                  <select
+                    value={takeInValue(asset)}
+                    onChange={(e) => onTakeIn(asset, e.target.value)}
+                    data-testid={`take-in-${asset.leaguePlayerId}`}
+                    className="mt-1 w-full rounded-lg border border-brand-border bg-white px-2 py-1.5 text-xs font-normal normal-case tracking-normal text-brand-dark focus:border-brand-cta focus:outline-none"
+                  >
+                    <option value="">
+                      Salary matching or a traded player exception
+                    </option>
+                    {evaluation.takeInOptions.map((option) => (
+                      <option
+                        key={option.key}
+                        value={option.key}
+                        disabled={!option.available}
+                        title={option.why ?? undefined}
+                      >
+                        {option.label} · {money(option.remaining)} left
+                        {option.available ? "" : ` (${option.why})`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
               </div>
             ))}
           </>
@@ -387,7 +431,8 @@ export default function TeamPanel({
                   </dt>
                   <dd
                     className={`shrink-0 font-semibold ${
-                      evaluation.incoming > evaluation.maxIncoming
+                      evaluation.incoming - (evaluation.takenIn ?? 0) >
+                      evaluation.maxIncoming
                         ? "text-red-500"
                         : "text-brand-dark"
                     }`}
