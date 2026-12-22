@@ -37,21 +37,11 @@ function protectionKindOf(pick: DraftPick): PickProtectionKind {
 
 /** Rules 12.5-12.7 in one line, the way the Protection column wants it. */
 function protectionTextOf(pick: DraftPick): string {
-  if (pick.protectedTopN === null) return "Unprotected";
+  if (pick.protectedTopN === null && !pick.conveysAfterPickId)
+    return "Unprotected";
 
-  const parts = [`Top ${pick.protectedTopN} protected`];
-
-  if (pick.protectionOutcome === "rollover") {
-    parts.push(
-      pick.protectionFinalYear
-        ? `rolls over through ${pick.protectionFinalYear}`
-        : "rolls over",
-    );
-  } else if (pick.protectionOutcome === "convert") {
-    parts.push("converts to another pick");
-  } else if (pick.protectionOutcome === "end") {
-    parts.push("obligation ends if it conveys");
-  }
+  // V6 6.1 — the server words the terms, the same as a trade's.
+  const parts = [pick.protectionText ?? `Top ${pick.protectedTopN} protected`];
 
   if (pick.owedToTeam) parts.push(`owed to ${pick.owedToTeam.abbr}`);
 

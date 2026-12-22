@@ -312,6 +312,9 @@ export default function TradeBuilder({
           protectionOutcome: asset.protectionOutcome ?? undefined,
           protectionFinalYear: asset.protectionFinalYear ?? undefined,
           protectionNote: asset.protectionNote ?? undefined,
+          rolloverTopN: asset.rolloverTopN ?? undefined,
+          convertSecondRounds: asset.convertSecondRounds ?? undefined,
+          conveysAfterPickId: asset.conveysAfterPickId ?? undefined,
           // V6 5.2 — only on an incoming player taken in with an exception.
           takeInWith: asset.takeInWith ?? undefined,
           takeInDpeId: asset.takeInDpeId ?? undefined,

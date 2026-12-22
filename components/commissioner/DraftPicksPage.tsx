@@ -26,8 +26,8 @@ import FrozenTag from "@/components/ui/FrozenTag";
 
 const PROTECTION_OUTCOMES: { value: PickProtectionOutcome; label: string }[] = [
   { value: "rollover", label: "Rolls over to the next draft" },
-  { value: "convert", label: "Converts to another pick" },
-  { value: "end", label: "The obligation ends" },
+  { value: "convert", label: "Converts to second-round pick(s)" },
+  { value: "end", label: "Extinguished" },
 ];
 
 function statusTone(status: DraftPick["status"]) {
@@ -38,18 +38,11 @@ function statusTone(status: DraftPick["status"]) {
 
 /** Rule 12.10 — the terms travel with the pick wherever it is shown. */
 function protectionSummary(pick: DraftPick) {
-  if (pick.protectedTopN === null) return pick.note || "—";
+  if (pick.protectedTopN === null && !pick.conveysAfterPickId)
+    return pick.note || "—";
 
-  const parts = [`Top ${pick.protectedTopN} protected`];
-  if (pick.protectionOutcome === "rollover") {
-    parts.push(
-      pick.protectionFinalYear
-        ? `rolls over through ${pick.protectionFinalYear}`
-        : "rolls over",
-    );
-  }
-  if (pick.protectionOutcome === "convert") parts.push("converts");
-  if (pick.protectionOutcome === "end") parts.push("ends if it holds");
+  // V6 6.1 — the server words the terms, the same as a trade's.
+  const parts = [pick.protectionText ?? `Top ${pick.protectedTopN} protected`];
   if (pick.owedToTeam) parts.push(`owed to ${pick.owedToTeam.abbr}`);
   if (pick.note) parts.push(pick.note);
 
@@ -186,6 +179,7 @@ function EditPickModal({
   pick,
   teams,
   allPicks,
+  lastTradeableYear,
   busy,
   error,
   onClose,
@@ -194,6 +188,8 @@ function EditPickModal({
   pick: DraftPick;
   teams: TeamRef[];
   allPicks: DraftPick[];
+  /** V6 6.1 — a protection can&apos;t roll over past this draft. */
+  lastTradeableYear: number;
   busy: boolean;
   error: string | null;
   onClose: () => void;
@@ -201,6 +197,8 @@ function EditPickModal({
     protectedTopN: number | null;
     protectionOutcome: PickProtectionOutcome | null;
     protectionFinalYear: number | null;
+    rolloverTopN: number | null;
+    convertSecondRounds: number | null;
     convertsToPickId: number | null;
     owedToTeamId: number | null;
     movedToEndOfRound: boolean;
@@ -215,6 +213,12 @@ function EditPickModal({
   );
   const [finalYear, setFinalYear] = useState(
     pick.protectionFinalYear === null ? "" : String(pick.protectionFinalYear),
+  );
+  const [rolloverTopN, setRolloverTopN] = useState(
+    pick.rolloverTopN ? String(pick.rolloverTopN) : "",
+  );
+  const [secondRounds, setSecondRounds] = useState(
+    String(pick.convertSecondRounds ?? 1),
   );
   const [convertsToPickId, setConvertsToPickId] = useState(
     pick.convertsToPickId === null ? "" : String(pick.convertsToPickId),
@@ -236,8 +240,8 @@ function EditPickModal({
   const incomplete =
     isProtected &&
     (!outcome ||
-      (outcome === "rollover" && !finalYear) ||
-      (outcome === "convert" && !convertsToPickId));
+      (outcome === "rollover" &&
+        (!finalYear || Number(finalYear) > lastTradeableYear)));
 
   return (
     <div
@@ -285,7 +289,7 @@ function EditPickModal({
             <>
               <div>
                 <label className="mb-1 block text-xs font-medium text-brand-dark">
-                  If the protection holds
+                  If it doesn&apos;t convey
                 </label>
                 <select
                   value={outcome}
@@ -306,11 +310,27 @@ function EditPickModal({
               {outcome === "convert" ? (
                 <div>
                   <label className="mb-1 block text-xs font-medium text-brand-dark">
-                    Converts to
+                    Second-round picks
+                  </label>
+                  <select
+                    value={secondRounds}
+                    onChange={(e) => setSecondRounds(e.target.value)}
+                    className="mb-3 w-full rounded-lg border border-brand-border bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-cta/30"
+                  >
+                    {[1, 2, 3, 4].map((count) => (
+                      <option key={count} value={count}>
+                        {count === 1
+                          ? "One second-round pick"
+                          : `${count} second-round picks`}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="mb-1 block text-xs font-medium text-brand-dark">
+                    Converts to (optional)
                   </label>
                   <p className="mb-2 text-[11px] text-brand-muted">
-                    The pick the obligation turns into when the protection
-                    holds.
+                    The second-round pick it turns into, if it is already
+                    named.
                   </p>
                   <select
                     value={convertsToPickId}
@@ -319,7 +339,12 @@ function EditPickModal({
                   >
                     <option value="">Choose a pick…</option>
                     {allPicks
-                      .filter((other) => other.id !== pick.id && !other.usedAt)
+                      .filter(
+                        (other) =>
+                          other.id !== pick.id &&
+                          !other.usedAt &&
+                          other.round === 2,
+                      )
                       .map((other) => (
                         <option key={other.id} value={other.id}>
                           {other.year} · {other.roundLabel} ·{" "}
@@ -333,14 +358,32 @@ function EditPickModal({
               {outcome === "rollover" ? (
                 <div>
                   <label className="mb-1 block text-xs font-medium text-brand-dark">
-                    Final year
+                    Protection in the next drafts
                   </label>
                   <p className="mb-2 text-[11px] text-brand-muted">
-                    In this draft the pick changes hands unprotected.
+                    The same protection, or a different top-N.
                   </p>
                   <input
                     type="number"
-                    min={pick.seasonStartYear}
+                    min={1}
+                    max={60}
+                    value={rolloverTopN}
+                    onChange={(e) => setRolloverTopN(e.target.value)}
+                    placeholder={`Same (top ${protectedTopN || "N"})`}
+                    className="mb-3 w-full rounded-lg border border-brand-border bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-cta/30"
+                  />
+                  <label className="mb-1 block text-xs font-medium text-brand-dark">
+                    Final year
+                  </label>
+                  <p className="mb-2 text-[11px] text-brand-muted">
+                    In this draft the pick changes hands unprotected. It
+                    can&apos;t roll over past {lastTradeableYear}, the last draft
+                    the league allows trading.
+                  </p>
+                  <input
+                    type="number"
+                    min={pick.seasonStartYear + 1}
+                    max={lastTradeableYear}
                     value={finalYear}
                     onChange={(e) => setFinalYear(e.target.value)}
                     placeholder={String(pick.seasonStartYear + 2)}
@@ -439,6 +482,14 @@ function EditPickModal({
                   : null,
                 protectionFinalYear:
                   isProtected && finalYear ? Number(finalYear) : null,
+                rolloverTopN:
+                  isProtected && outcome === "rollover" && Number(rolloverTopN)
+                    ? Number(rolloverTopN)
+                    : null,
+                convertSecondRounds:
+                  isProtected && outcome === "convert"
+                    ? Number(secondRounds)
+                    : null,
                 convertsToPickId:
                   isProtected && outcome === "convert" && convertsToPickId
                     ? Number(convertsToPickId)
@@ -743,6 +794,9 @@ export default function DraftPicksPage() {
           pick={edit}
           teams={data?.teams ?? []}
           allPicks={years.flatMap((year) => year.picks)}
+          lastTradeableYear={
+            (data?.currentSeasonStartYear ?? 0) + (data?.windowDrafts ?? 0) - 1
+          }
           busy={updateState.isLoading}
           error={modalError}
           onClose={() => setEdit(null)}

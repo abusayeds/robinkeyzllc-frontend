@@ -432,10 +432,24 @@ export default function AddAssetModal({
                               // after this draft, so it needs to know which
                               // draft the pick is in.
                               pickYear: pick.seasonStartYear,
-                              // Whatever the pick already carries is the
-                              // starting point; the two owners can change it
-                              // on the card.
-                              protectedTopN: pick.protectedTopN,
+                              round: pick.round,
+                              originalTeamId: pick.originalTeam.id,
+                              lastTradeableYear:
+                                (inventory?.currentSeasonStartYear ?? 0) +
+                                (inventory?.windowDrafts ?? 0) -
+                                1,
+                              // V6 6.1 — a pick acquired with a protection
+                              // keeps it; only a pick with none can be given
+                              // one on the card.
+                              lockedProtection:
+                                pick.isTraded &&
+                                (pick.protectedTopN !== null ||
+                                  pick.conveysAfterPickId)
+                                  ? (pick.protectionText ?? "Protected")
+                                  : null,
+                              // V6 6.2 — lets the card offer the conditional
+                              // pick.
+                              conditionalOn: pick.conditionalOn ?? null,
                             };
                             return (
                               <li
@@ -459,9 +473,7 @@ export default function AddAssetModal({
                                       ? `via ${pick.originalTeam.abbr} · `
                                       : ""}
                                     {pick.isTradeable
-                                      ? pick.status === "Protected"
-                                        ? `Top-${pick.protectedTopN} protected`
-                                        : "Unprotected"
+                                      ? (pick.protectionText ?? pick.status)
                                       : (pick.untradeableMessage ??
                                         "Not tradeable")}
                                   </p>
@@ -473,7 +485,13 @@ export default function AddAssetModal({
                                   // server checks it again. Disabling it here
                                   // means nobody has to read a refusal to find
                                   // out.
-                                  disabled={!pick.isTradeable}
+                                  // V6 6.2 — the Stepien rule is judged on the whole
+                                  // trade, where another team's first can make it
+                                  // legal, so such a pick can still be added.
+                                  disabled={
+                                    !pick.isTradeable &&
+                                    pick.untradeableReason !== "backToBack"
+                                  }
                                   title={pick.untradeableMessage ?? undefined}
                                   onClick={() => add(asset)}
                                 />

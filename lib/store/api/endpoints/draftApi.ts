@@ -56,6 +56,20 @@ export type DraftPick = {
   protectedTopN: number | null;
   protectionOutcome: PickProtectionOutcome | null;
   protectionFinalYear: number | null;
+  /** V6 6.1 — the protection in the drafts a rollover reaches (null = same). */
+  rolloverTopN?: number | null;
+  /** V6 6.1 — how many second-round picks a conversion turns into. */
+  convertSecondRounds?: number | null;
+  /** V6 6.2 — set on a conditional pick. */
+  conveysAfterPickId?: number | null;
+  /** V6 6.1 — the terms in one line, worded on the server. */
+  protectionText?: string;
+  /** V6 6.2 — lets this first be traded as a conditional pick. */
+  conditionalOn?: {
+    pickId: number;
+    seasonStartYear: number;
+    label: string;
+  } | null;
   convertsToPickId: number | null;
   owedToTeam: Pick<TeamRef, "id" | "name" | "abbr"> | null;
 
@@ -260,6 +274,8 @@ export const draftApi = baseApi.injectEndpoints({
         protectedTopN: number | null;
         protectionOutcome?: PickProtectionOutcome | null;
         protectionFinalYear?: number | null;
+        rolloverTopN?: number | null;
+        convertSecondRounds?: number | null;
         convertsToPickId?: number | null;
         owedToTeamId?: number | null;
         /** Rule 8.13 — place a frozen pick at the end of the first round. */

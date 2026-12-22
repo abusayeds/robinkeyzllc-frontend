@@ -106,9 +106,12 @@ export type TradeAsset = {
     originalTeam: { id: number; abbr: string };
     /** Rules 12.5-12.7 — the terms this trade set, in one sentence. */
     protection: {
-      topN: number;
+      topN: number | null;
       outcome: ProtectionOutcome | null;
       finalYear: number | null;
+      rolloverTopN?: number | null;
+      convertSecondRounds?: number | null;
+      conveysAfterPickId?: number | null;
       label: string;
     } | null;
     protectionNote: string | null;
@@ -207,6 +210,11 @@ export type ProposeTradeInput = {
     protectionOutcome?: ProtectionOutcome;
     protectionFinalYear?: number;
     protectionNote?: string;
+    /** V6 6.1 — rollover protection and the count of second-round picks. */
+    rolloverTopN?: number;
+    convertSecondRounds?: number;
+    /** V6 6.2 — a conditional pick waits on this protected first. */
+    conveysAfterPickId?: number;
     /** V6 5.2 — only on an incoming player; left out means matching. */
     takeInWith?: TakeInKind;
     takeInDpeId?: number;
