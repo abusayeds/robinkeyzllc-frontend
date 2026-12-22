@@ -234,6 +234,8 @@ export default function ContractsPage() {
           <TradeExceptionsCard
             exceptions={tradeExceptions}
             canTrade={isMyTeam}
+            leagueId={leagueId}
+            myTeamId={myTeamId}
             blockedReason={
               outlook?.taxHistory?.tradeExceptionsBlocked
                 ? "Blocked while over the tax line · Repeat taxpayer"

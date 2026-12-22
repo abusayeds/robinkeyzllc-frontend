@@ -159,6 +159,18 @@ export type TradeExceptionRow = {
   createdAt: string;
   expiresAt: string;
   team: { id: number; name: string; abbr: string };
+  /** V6 5.3 — the other players it came from, and the trade to open. */
+  alsoFrom?: string[];
+  sourceTradeId?: number | null;
+};
+
+/** V6 5.3 — the traded player exception a trade will create for a team. */
+export type TpePreview = {
+  label: string;
+  namedAfter: string;
+  alsoFrom: string[];
+  amount: number;
+  expiresAt: string;
 };
 
 /** Rule 12.6 — what happens in the year a protection holds. */
@@ -239,6 +251,8 @@ export type EvaluatedTeam = {
   twoWayAfter: number;
   maxTwoWay: number;
   lines: CapLine[];
+  /** V6 5.3 — the traded player exception this trade creates for the team. */
+  tradeException?: TpePreview | null;
   /** V6 5.2 — salary taken in with exceptions, left out of matching. */
   takenIn?: number;
   /** V6 5.2 — the "Take in with" choices for this team's incoming players. */

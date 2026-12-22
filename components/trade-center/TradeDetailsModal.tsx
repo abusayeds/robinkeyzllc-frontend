@@ -15,6 +15,7 @@ import TeamLogo from "@/components/ui/TeamLogo";
 import TradeValidation from "./TradeValidation";
 import { useModalShell } from "@/lib/useModalShell";
 import { money } from "@/lib/money";
+import TpePreview from "./TpePreview";
 
 const signed = (value: number) =>
   `${value >= 0 ? "+" : "-"}${money(Math.abs(value))}`;
@@ -330,6 +331,9 @@ function CapImpactCard({
           ) : null}
         </tbody>
       </table>
+      {team.tradeException ? (
+        <TpePreview preview={team.tradeException} />
+      ) : null}
     </div>
   );
 }

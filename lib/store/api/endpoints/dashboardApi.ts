@@ -55,6 +55,9 @@ export type DashboardException = {
   amount: number;
   remaining: number;
   expiresAt: string;
+  /** V6 5.3 — the other players it came from, and the trade to open. */
+  alsoFrom?: string[];
+  sourceTradeId?: number | null;
 };
 
 /** Rule 4.7 — `apron` is null when no ceiling applies, which is most teams. */

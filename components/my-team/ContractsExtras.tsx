@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import SourceTradeModal from "@/components/trade-center/SourceTradeModal";
+import { tpeAlsoFrom } from "@/lib/tpe";
 import type { OutlookSeason } from "@/lib/store/api/endpoints/salaryApi";
 import type { TradeExceptionRow } from "@/lib/store/api/endpoints/tradeApi";
 import { money } from "@/lib/money";
@@ -226,9 +229,14 @@ export function TradeExceptionsCard({
   exceptions,
   canTrade,
   blockedReason = null,
+  leagueId,
+  myTeamId = null,
 }: {
   exceptions: TradeExceptionRow[];
   canTrade: boolean;
+  /** V6 5.3 — to open the trade an exception came from. */
+  leagueId?: number;
+  myTeamId?: number | null;
   /**
    * V5 — why this team cannot use its exceptions right now, e.g. a Repeat
    * Taxpayer over the tax line. Shown on every row, and "Use in trade" is
@@ -236,7 +244,35 @@ export function TradeExceptionsCard({
    */
   blockedReason?: string | null;
 }) {
+  // V6 5.3 — the trade a tapped exception came from.
+  const [openTradeId, setOpenTradeId] = useState<number | null>(null);
+
   if (exceptions.length === 0) return null;
+
+  // Named after the player who created it; tapping it opens that trade, and
+  // the other players it came from are listed under it.
+  const name = (row: TradeExceptionRow) => {
+    const also = tpeAlsoFrom(row.alsoFrom);
+    return (
+      <>
+        {row.sourceTradeId && leagueId ? (
+          <button
+            type="button"
+            onClick={() => setOpenTradeId(row.sourceTradeId!)}
+            className="text-left font-medium text-brand-dark underline decoration-dotted underline-offset-2 hover:text-brand-cta-dark"
+            title="Open the trade it came from"
+          >
+            {row.label}
+          </button>
+        ) : (
+          <span className="block font-medium text-brand-dark">{row.label}</span>
+        )}
+        {also ? (
+          <p className="text-[11px] text-brand-muted">{also}</p>
+        ) : null}
+      </>
+    );
+  };
 
   const totalRemaining = exceptions.reduce(
     (sum, row) => sum + row.remaining,
@@ -293,7 +329,7 @@ export function TradeExceptionsCard({
             <li key={row.id} className="space-y-2 px-4 py-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-medium text-brand-dark">{row.label}</p>
+                  {name(row)}
                   <p className="text-[11px] text-brand-muted">
                     {spent > 0
                       ? `Partly used · ${money(spent)} spent`
@@ -360,7 +396,7 @@ export function TradeExceptionsCard({
                   className="border-b border-brand-border/60 last:border-0"
                 >
                   <td className="px-4 py-2.5">
-                    <p className="font-medium text-brand-dark">{row.label}</p>
+                    {name(row)}
                     <p className="text-[11px] text-brand-muted">
                       {spent > 0
                         ? `Partly used · ${money(spent)} spent`
@@ -406,6 +442,14 @@ export function TradeExceptionsCard({
           </tbody>
         </table>
       </div>
+      {leagueId ? (
+        <SourceTradeModal
+          leagueId={leagueId}
+          tradeId={openTradeId}
+          myTeamId={myTeamId}
+          onClose={() => setOpenTradeId(null)}
+        />
+      ) : null}
     </CollapsibleSection>
   );
 }

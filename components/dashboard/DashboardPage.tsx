@@ -35,6 +35,8 @@ import { useLeagueStandingsQuery } from "@/lib/store/api/endpoints/standingsApi"
 import { TIER_TONE } from "@/lib/store/api/endpoints/salaryApi";
 import { useAppSelector } from "@/lib/store/hooks";
 import { money } from "@/lib/money";
+import { tpeAlsoFrom, tpeLine } from "@/lib/tpe";
+import SourceTradeModal from "@/components/trade-center/SourceTradeModal";
 
 const short = (value: number) => {
   if (Math.abs(value) >= 1_000_000)
@@ -285,6 +287,9 @@ export default function DashboardPage() {
   const [standingsOpen, setStandingsOpen] = useState(false);
 
 
+  // V6 5.3 — the trade a tapped exception came from.
+  const [openTradeId, setOpenTradeId] = useState<number | null>(null);
+
   if (!leagueId) {
     return (
       <div className="rounded-xl border border-brand-border bg-white p-10 text-center shadow-card">
@@ -471,22 +476,36 @@ export default function DashboardPage() {
                 Trade exceptions
               </p>
               <ul className="mt-1.5 space-y-1">
-                {data.exceptions.map((row) => (
-                  <li
-                    key={row.id}
-                    className="flex items-center justify-between text-xs"
-                  >
-                    <span className="text-brand-dark">
-                      {row.label}
-                      <span className="ml-1.5 text-brand-muted">
-                        expires {formatDate(row.expiresAt)}
-                      </span>
-                    </span>
-                    <span className="text-brand-muted">
-                      {money(row.remaining)}
-                    </span>
-                  </li>
-                ))}
+                {data.exceptions.map((row) => {
+                  // V6 5.3 — "Jae Crowder TPE · $10.2M · expires Jan 15";
+                  // tapping it opens the trade it came from.
+                  const text = tpeLine(row.label, row.remaining, row.expiresAt);
+                  const also = tpeAlsoFrom(row.alsoFrom);
+                  return (
+                    <li key={row.id} className="text-xs">
+                      {row.sourceTradeId ? (
+                        <button
+                          type="button"
+                          onClick={() => setOpenTradeId(row.sourceTradeId!)}
+                          className="text-left font-medium text-brand-dark underline decoration-dotted underline-offset-2 hover:text-brand-cta-dark"
+                          title="Open the trade it came from"
+                          data-testid={`tpe-${row.id}`}
+                        >
+                          {text}
+                        </button>
+                      ) : (
+                        <span className="font-medium text-brand-dark">
+                          {text}
+                        </span>
+                      )}
+                      {also ? (
+                        <span className="block text-[11px] text-brand-muted">
+                          {also}
+                        </span>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ) : null}
@@ -614,6 +633,13 @@ export default function DashboardPage() {
         rank={myRank}
         conferenceRank={myConferenceRank}
         onClose={() => setStandingsOpen(false)}
+      />
+
+      <SourceTradeModal
+        leagueId={data.league.id}
+        tradeId={openTradeId}
+        myTeamId={team.id}
+        onClose={() => setOpenTradeId(null)}
       />
     </div>
   );

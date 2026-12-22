@@ -8,6 +8,7 @@ import type {
 } from "@/lib/store/api/endpoints/tradeApi";
 import { TIER_LABEL, type Tier } from "@/lib/store/api/endpoints/salaryApi";
 import TeamLogo from "@/components/ui/TeamLogo";
+import TpePreview from "./TpePreview";
 
 /** The trade center shows whole dollars, never an abbreviated figure. */
 const money = (value: number) =>
@@ -450,6 +451,9 @@ export default function TeamPanel({
                 />
               ) : null}
             </dl>
+            {evaluation.tradeException ? (
+              <TpePreview preview={evaluation.tradeException} />
+            ) : null}
           </>
         ) : (
           <p className="text-xs text-brand-muted">Working out the numbers…</p>
