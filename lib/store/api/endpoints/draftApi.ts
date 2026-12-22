@@ -61,6 +61,11 @@ export type DraftPick = {
 
   isFrozen: boolean;
   frozenInSeason: number | null;
+  /** V6 5.5 — why it is frozen, its tag, and what unfreezes it. */
+  frozenReason?: "secondApron" | "repeatTaxpayer" | null;
+  frozenLabel?: string | null;
+  unfreezeText?: string | null;
+  /** V6 5.5 — Avora's "Move to end of round" note. */
   movedToEndOfRound: boolean;
 
   note: string | null;
@@ -117,6 +122,9 @@ export type DraftOrderSlot = {
   originalTeam: TeamRef;
   isTraded: boolean;
   isFrozen: boolean;
+  /** V6 5.5 — the Frozen tag's reason and the end-of-round note. */
+  frozenLabel?: string | null;
+  moveToEndOfRound?: boolean;
   protectedTopN: number | null;
   draftPickId: number | null;
   player: { id: number; name: string; position: string | null } | null;

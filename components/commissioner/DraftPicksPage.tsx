@@ -22,6 +22,7 @@ import { getApiErrorMessage } from "@/lib/store/api/baseApi";
 import { canManageLeague } from "@/lib/store/features/activeLeagueSlice";
 import { useAppSelector } from "@/lib/store/hooks";
 import { useHydrated } from "@/lib/useHydrated";
+import FrozenTag from "@/components/ui/FrozenTag";
 
 const PROTECTION_OUTCOMES: { value: PickProtectionOutcome; label: string }[] = [
   { value: "rollover", label: "Rolls over to the next draft" },
@@ -377,12 +378,11 @@ function EditPickModal({
                 className="mt-0.5"
               />
               <span className="text-[11px] text-sky-800">
-                <span className="font-semibold">
-                  Place at the end of the first round
-                </span>
+                <span className="font-semibold">Move to end of round</span>
                 <br />
-                Rule 8.13 — for a frozen pick whose team finished above the
-                Second Apron in 2 of the 4 seasons since it was frozen.
+                Avora sets this at the trade deadline when the team finished
+                over the 2nd apron in 2 of the 4 seasons after the freeze.
+                Change it only to correct a mistake.
               </span>
             </label>
           ) : null}
@@ -659,23 +659,13 @@ export default function DraftPicksPage() {
                         {pick.status}
                       </span>
                       {pick.isFrozen ? (
-                        <span
-                          title={pick.untradeableMessage ?? "Frozen"}
-                          className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700"
-                        >
-                          <FiLock className="h-3 w-3" />
-                          {pick.frozenInSeason
-                            ? `Frozen since ${pick.frozenInSeason}`
-                            : "Frozen"}
-                        </span>
-                      ) : null}
-                      {pick.movedToEndOfRound ? (
-                        <span
-                          title="Rule 8.13 — placed at the end of the first round."
-                          className="inline-flex rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700"
-                        >
-                          End of round
-                        </span>
+                        // V6 5.5 — reason, unfreeze condition and the
+                        // "Move to end of round" note.
+                        <FrozenTag
+                          label={pick.frozenLabel ?? "Frozen"}
+                          unfreezeText={pick.unfreezeText}
+                          moveToEnd={pick.movedToEndOfRound}
+                        />
                       ) : null}
                       {!pick.isTradeable && !pick.isFrozen ? (
                         <span

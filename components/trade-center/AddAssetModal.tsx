@@ -16,6 +16,7 @@ import { useTradeExceptionsQuery } from "@/lib/store/api/endpoints/tradeApi";
 import type { PickedAsset, TeamCard } from "./TeamPanel";
 import { assetKey } from "./TeamPanel";
 import { money } from "@/lib/money";
+import FrozenTag from "@/components/ui/FrozenTag";
 
 const TABS = [
   { id: "players", label: "Players", icon: LuUsers },
@@ -445,6 +446,14 @@ export default function AddAssetModal({
                                   <p className="truncate text-sm font-medium text-brand-dark">
                                     {pickLabel(pick)}
                                   </p>
+                                  {pick.isFrozen ? (
+                                    <FrozenTag
+                                      label={pick.frozenLabel ?? "Frozen"}
+                                      unfreezeText={pick.unfreezeText}
+                                      moveToEnd={pick.movedToEndOfRound}
+                                      showText={false}
+                                    />
+                                  ) : null}
                                   <p className="truncate text-xs text-brand-muted">
                                     {pick.isTraded
                                       ? `via ${pick.originalTeam.abbr} · `

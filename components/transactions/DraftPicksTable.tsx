@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { FiDownload } from "react-icons/fi";
 import type { DraftPickRow, PickProtectionKind } from "./pickRows";
+import FrozenTag from "@/components/ui/FrozenTag";
 
 const PROTECTION: Record<PickProtectionKind, { label: string; dot: string }> = {
   top10: { label: "Top 10 protected", dot: "bg-amber-500" },
@@ -119,6 +120,14 @@ export default function DraftPicksTable({
                             </span>
                           </td>
                           <td className={`${td} italic text-brand-muted`}>
+                            {pick.frozenLabel ? (
+                              <FrozenTag
+                                label={pick.frozenLabel}
+                                unfreezeText={pick.unfreezeText}
+                                moveToEnd={pick.moveToEnd}
+                              />
+                            ) : null}
+                            {pick.frozenLabel && pick.notes ? <br /> : null}
                             {pick.notes}
                           </td>
                         </tr>

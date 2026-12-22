@@ -80,7 +80,15 @@ export default function DraftPicksPage() {
       pick.pick,
       pick.source,
       pick.protectionText,
-      pick.notes,
+      // V6 5.5 — the frozen tag and its unfreeze condition go in the notes.
+      [
+        pick.frozenLabel,
+        pick.moveToEnd ? "Move to end of round" : null,
+        pick.unfreezeText,
+        pick.notes,
+      ]
+        .filter(Boolean)
+        .join(" · "),
     ]);
 
     const escape = (value: string | number) => {

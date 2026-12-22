@@ -15,6 +15,10 @@ export type DraftPickRow = {
   protectionKind: PickProtectionKind;
   protectionText: string;
   notes: string;
+  /** V6 5.5 — the Frozen tag, what unfreezes it, and the end-of-round note. */
+  frozenLabel: string | null;
+  unfreezeText: string | null;
+  moveToEnd: boolean;
 };
 
 /**
@@ -75,11 +79,9 @@ export function pickRowsForTeam(
 
       const notes: string[] = [];
       if (pick.note) notes.push(pick.note);
-      if (pick.isFrozen && pick.frozenInSeason) {
-        notes.push(`Frozen since ${pick.frozenInSeason}`);
-      }
-      if (pick.movedToEndOfRound) notes.push("Placed at the end of the round");
-      if (!pick.isTradeable && pick.untradeableMessage) {
+      // V6 5.5 — a frozen pick shows its tag instead; the reason and the
+      // unfreeze condition travel with it.
+      if (!pick.isTradeable && !pick.isFrozen && pick.untradeableMessage) {
         notes.push(pick.untradeableMessage);
       }
 
@@ -95,6 +97,11 @@ export function pickRowsForTeam(
         protectionKind: protectionKindOf(pick),
         protectionText: protectionTextOf(pick),
         notes: notes.join(" · "),
+        frozenLabel: pick.isFrozen
+          ? (pick.frozenLabel ?? "Frozen")
+          : null,
+        unfreezeText: pick.isFrozen ? (pick.unfreezeText ?? null) : null,
+        moveToEnd: pick.isFrozen && pick.movedToEndOfRound,
       });
     }
   }

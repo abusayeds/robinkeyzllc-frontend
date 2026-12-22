@@ -135,6 +135,8 @@ export default function CommissionerRookieDraft() {
         picker: slot?.team ?? seat,
         isTraded: slot?.isTraded ?? false,
         isFrozen: slot?.isFrozen ?? false,
+        frozenLabel: slot?.frozenLabel ?? null,
+        moveToEndOfRound: slot?.moveToEndOfRound ?? false,
         protectedTopN: slot?.protectedTopN ?? null,
         pickInRound: index + 1,
         overall: (currentRound - 1) * ids.length + index + 1,
@@ -578,7 +580,12 @@ export default function CommissionerRookieDraft() {
                             </div>
                             {slot.isFrozen ? (
                               <span className="rounded border border-sky-200 bg-sky-50 px-1 text-[10px] font-semibold text-sky-700">
-                                Frozen
+                                {slot.frozenLabel ?? "Frozen"}
+                              </span>
+                            ) : null}
+                            {slot.moveToEndOfRound ? (
+                              <span className="rounded border border-red-200 bg-red-50 px-1 text-[10px] font-semibold text-red-600">
+                                Move to end of round
                               </span>
                             ) : null}
                             {slot.protectedTopN ? (
