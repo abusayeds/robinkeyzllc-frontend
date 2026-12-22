@@ -21,6 +21,9 @@ export default function TaxHistoryCard({
 }) {
   const { pills, overCount, isRepeater, oneSeasonAway, restrictions } =
     history;
+  // V6 — the current season's pill fills in at this season's trade deadline;
+  // once it has, the next one to count is next season's.
+  const thisSeasonOpen = (pills[pills.length - 1]?.status ?? null) === null;
 
   return (
     <section className="rounded-xl border border-brand-border bg-white p-5 shadow-card">
@@ -72,10 +75,12 @@ export default function TaxHistoryCard({
               One tax season away from Repeat Taxpayer
             </p>
             <p className="mt-1 text-sm text-amber-800">
-              Finishing over the tax line at this season&apos;s trade deadline
-              would make you a Repeat Taxpayer next season: no mid-level,
-              bi-annual or traded player exceptions while over the line, and
-              trades matched at 100%.
+              Finishing over the tax line at{" "}
+              {thisSeasonOpen
+                ? "this season\u2019s trade deadline would make you a Repeat Taxpayer from that day"
+                : "next season\u2019s trade deadline would make you a Repeat Taxpayer"}
+              : no mid-level, bi-annual or traded player exceptions while over
+              the line, and trades matched at 100%.
             </p>
           </div>
         ) : (

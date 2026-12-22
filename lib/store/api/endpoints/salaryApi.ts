@@ -114,11 +114,14 @@ export type TaxHistoryPill = {
   source: "taxDay" | "commissioner" | null;
 };
 
-/** A team's previous four Tax Days, oldest first, and what they add up to. */
+/**
+ * V6 — a team's four Tax Days, oldest first: the current season (filled in at
+ * the trade deadline) and the three before it, and what they add up to.
+ */
 export type TeamTaxHistory = {
   pills: TaxHistoryPill[];
   overCount: number;
-  /** 3 or more of the last 4 over the tax. Fixed for the league year. */
+  /** 3 or more of the 4 over the tax. Changes only at the trade deadline. */
   isRepeater: boolean;
   /** One more season over the tax would make it a Repeat Taxpayer. */
   oneSeasonAway: boolean;

@@ -25,8 +25,12 @@ export function standingOf(pills: DraftPill[]) {
   const statuses = pills.map((pill) => pill.status);
   const overCount = statuses.filter(isOverTaxPill).length;
   const isRepeater = overCount >= 3;
-  const recent = statuses.slice(-3).filter(isOverTaxPill).length;
-  return { overCount, isRepeater, oneSeasonAway: !isRepeater && recent >= 2 };
+  // V6 — the seasons that count when the next pill fills in: this season's
+  // own while it is empty, otherwise next year's window.
+  const current = statuses[statuses.length - 1] ?? null;
+  const counting = current === null ? statuses : statuses.slice(1);
+  const over = counting.filter(isOverTaxPill).length;
+  return { overCount, isRepeater, oneSeasonAway: !isRepeater && over >= 2 };
 }
 
 const formatDeadline = (value: string) =>
