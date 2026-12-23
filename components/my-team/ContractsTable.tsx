@@ -106,6 +106,16 @@ function HoldCell({ hold }: { hold: CapHoldCell }) {
         CH
       </span>
       {short(hold.amount)}
+      {/* V7 item 12 — a rookie-scale hold is the higher of the formula and
+          his qualifying offer, so the QO shows beneath it. */}
+      {hold.qualifyingOffer ? (
+        <span
+          className="block text-[10px] text-brand-muted"
+          data-testid="cap-hold-qo"
+        >
+          QO {short(hold.qualifyingOffer)}
+        </span>
+      ) : null}
     </span>
   );
 }

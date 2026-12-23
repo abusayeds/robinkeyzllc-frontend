@@ -88,8 +88,8 @@ export const SLOT_LABEL: Record<keyof PositionSlots, string> = {
 export const CAP_MULTIPLIERS = {
   salaryFloor: 0.9,
   luxuryTax: 1.215,
-  firstApron: 1.27,
-  secondApron: 1.345,
+  firstApron: 1.2671,
+  secondApron: 1.3439,
   maxPlayerSalary: 0.35,
 } as const;
 
@@ -231,6 +231,20 @@ export const leagueSettingsApi = baseApi.injectEndpoints({
       ],
     }),
 
+    // Puts the league back on the Super Admin's cap for the season; the
+    // server records it in the league activity log.
+    resetSalaryCap: builder.mutation<LeagueSettings, { leagueId: number }>({
+      query: ({ leagueId }) => ({
+        url: `/leagues/${leagueId}/settings/salary-cap/reset`,
+        method: "POST",
+      }),
+      transformResponse: (r: ApiResponse<LeagueSettings>) => unwrap(r),
+      invalidatesTags: (_result, _error, { leagueId }) => [
+        { type: "LeagueSettings" as const, id: leagueId },
+        { type: "Waivers" as const, id: leagueId },
+      ],
+    }),
+
     updateLeague: builder.mutation<
       LeagueIdentity,
       {
@@ -298,6 +312,7 @@ export const leagueSettingsApi = baseApi.injectEndpoints({
 export const {
   useLeagueSettingsQuery,
   useUpdateLeagueSettingsMutation,
+  useResetSalaryCapMutation,
   useUpdateLeagueMutation,
   useLeagueMembersQuery,
   useAddCoCommissionerMutation,

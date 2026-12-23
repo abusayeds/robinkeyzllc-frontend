@@ -254,6 +254,8 @@ export type CapHoldCell = {
   amount: number;
   basis: string | null;
   isQualifyingOffer: boolean;
+  /** V7 item 12 — shown beneath the amount so owners see both. */
+  qualifyingOffer?: number | null;
 };
 
 export const teamRosterApi = baseApi.injectEndpoints({

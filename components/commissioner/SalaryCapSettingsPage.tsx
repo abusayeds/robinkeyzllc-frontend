@@ -19,6 +19,7 @@ import {
   HARD_CAP_LABEL,
   getApiErrorMessage,
   useLeagueSettingsQuery,
+  useResetSalaryCapMutation,
   useUpdateLeagueSettingsMutation,
   type CapThresholds,
   type HardCapThreshold,
@@ -37,26 +38,91 @@ const THRESHOLD_OPTIONS: HardCapThreshold[] = [
 const THRESHOLD_ROWS: { key: keyof CapThresholds; label: string }[] = [
   { key: "salaryFloor", label: "Salary Floor (90%)" },
   { key: "luxuryTax", label: "Luxury Tax Threshold (121.5%)" },
-  { key: "firstApron", label: "First Apron (127%)" },
-  { key: "secondApron", label: "Second Apron (134.5%)" },
+  { key: "firstApron", label: "First Apron (126.71%)" },
+  { key: "secondApron", label: "Second Apron (134.39%)" },
   { key: "maxPlayerSalary", label: "Maximum Player Salary (35%)" },
 ];
 
 const THRESHOLD_PERCENT: Partial<Record<HardCapThreshold, string>> = {
   luxuryTax: "121.5",
-  firstApron: "127.0",
-  secondApron: "134.5",
+  firstApron: "126.71",
+  secondApron: "134.39",
 };
 
 type Draft = {
   salaryCap: number;
-  minPlayerSalary: number;
   hardCapEnabled: boolean;
   hardCapThreshold: HardCapThreshold;
 };
 
 function usd(n: number) {
   return `$${Math.round(n).toLocaleString("en-US")}`;
+}
+
+/** Asks before the league's cap goes back to the Super Admin's figure. */
+function ResetCapDialog({
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  busy: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-brand-dark/50 p-4"
+      onMouseDown={busy ? undefined : onCancel}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="w-full max-w-sm rounded-xl bg-white shadow-xl"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="border-b border-brand-border px-5 py-3.5">
+          <h2 className="text-sm font-semibold text-brand-dark">
+            Reset to default?
+          </h2>
+        </div>
+        <div className="space-y-3 px-5 py-4 text-sm text-brand-dark">
+          <p>
+            The league&apos;s salary cap goes back to the default the Super
+            Admin sets for this season, and every threshold recalculates from
+            it. The reset is recorded in the league activity log.
+          </p>
+          {error ? (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-600"
+            >
+              {error}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex justify-end gap-2 border-t border-brand-border px-5 py-3">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+            className="rounded-lg border border-brand-border px-3 py-2 text-xs font-semibold text-brand-dark hover:bg-brand-soft disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className="rounded-lg bg-brand-cta px-3 py-2 text-xs font-semibold text-white hover:bg-brand-cta-dark disabled:opacity-50"
+          >
+            {busy ? "Resetting…" : "Reset to default"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function SettingsCard({
@@ -221,6 +287,9 @@ export default function SalaryCapSettingsPage() {
 
   const [updateSettings, { isLoading: saving }] =
     useUpdateLeagueSettingsMutation();
+  const [resetCap, { isLoading: resetting }] = useResetSalaryCapMutation();
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
 
   const [form, setForm] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -237,7 +306,6 @@ export default function SalaryCapSettingsPage() {
       // figure for this season rather than from zero, which is what the
       // page used to show and what nobody could work from.
       salaryCap: settings.salaryCap || (defaultCap ?? 0),
-      minPlayerSalary: settings.minPlayerSalary,
       hardCapEnabled: settings.hardCapEnabled,
       hardCapThreshold: settings.hardCapThreshold,
     });
@@ -249,7 +317,6 @@ export default function SalaryCapSettingsPage() {
       settings
         ? {
             salaryCap: settings.salaryCap,
-            minPlayerSalary: settings.minPlayerSalary,
             hardCapEnabled: settings.hardCapEnabled,
             hardCapThreshold: settings.hardCapThreshold,
           }
@@ -308,28 +375,55 @@ export default function SalaryCapSettingsPage() {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setForm((f) => (f ? { ...f, [key]: value } : f));
 
-  const numInput = (key: "salaryCap" | "minPlayerSalary") => {
-    const className = `mt-2 w-full rounded-lg border bg-white px-3 py-2 text-sm text-brand-dark outline-none focus:ring-2 focus:ring-brand-cta/30 disabled:border-brand-border disabled:bg-brand-soft/50 ${
-      key === "salaryCap"
-        ? "border-brand-cta font-semibold"
-        : "border-brand-border"
-    }`;
+  const capInput = () => {
+    const className =
+      "w-full rounded-lg border border-brand-cta bg-white px-3 py-2 text-sm font-semibold text-brand-dark outline-none focus:ring-2 focus:ring-brand-cta/30 disabled:border-brand-border disabled:bg-brand-soft/50";
 
     if (!canEdit) {
       return (
-        <p className={`${className} bg-brand-soft/50`}>{usd(form[key])}</p>
+        <p className={`mt-2 ${className} bg-brand-soft/50`}>
+          {usd(form.salaryCap)}
+        </p>
       );
     }
 
     return (
-      <NumberField
-        value={form[key]}
-        onChange={(v) => set(key, v)}
-        formatter={usd}
-        className={className}
-      />
+      <div className="mt-2 flex items-center gap-2">
+        <div className="flex-1">
+          <NumberField
+            value={form.salaryCap}
+            onChange={(v) => set("salaryCap", v)}
+            formatter={usd}
+            className={className}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setResetError(null);
+            setConfirmReset(true);
+          }}
+          className="shrink-0 rounded-lg border border-brand-border bg-white px-3 py-2 text-xs font-semibold text-brand-dark transition hover:bg-brand-soft"
+        >
+          Reset to default
+        </button>
+      </div>
     );
   };
+
+  async function reset() {
+    setResetError(null);
+    clearDone();
+    try {
+      await resetCap({ leagueId: leagueId as number }).unwrap();
+      setConfirmReset(false);
+      flash();
+    } catch (err) {
+      setResetError(
+        getApiErrorMessage(err, "Could not reset the salary cap."),
+      );
+    }
+  }
 
   async function save() {
     if (!form || !saved) return;
@@ -338,9 +432,6 @@ export default function SalaryCapSettingsPage() {
 
     const patch: LeagueSettingsPatch = {};
     if (form.salaryCap !== saved.salaryCap) patch.salaryCap = form.salaryCap;
-    if (form.minPlayerSalary !== saved.minPlayerSalary) {
-      patch.minPlayerSalary = form.minPlayerSalary;
-    }
     if (form.hardCapEnabled !== saved.hardCapEnabled) {
       patch.hardCapEnabled = form.hardCapEnabled;
     }
@@ -382,7 +473,7 @@ export default function SalaryCapSettingsPage() {
           <p className="mt-0.5 text-xs text-brand-muted">
             Primary input — auto-calculates all thresholds below
           </p>
-          {numInput("salaryCap")}
+          {capInput()}
 
           <div className="mt-4 rounded-lg border border-brand-cta/30 bg-brand-cta/5 p-4">
             <p className="text-[11px] font-bold uppercase tracking-wide text-brand-cta-dark">
@@ -410,19 +501,16 @@ export default function SalaryCapSettingsPage() {
             )}
           </div>
         </div>
-        <div className="px-5 py-4">
-          <label
-            htmlFor="min-player-salary"
-            className="text-sm font-semibold text-brand-dark"
-          >
-            Minimum Player Salary
-          </label>
-          <p className="mt-0.5 text-xs text-brand-muted">
-            Floor for any individual player contract
-          </p>
-          {numInput("minPlayerSalary")}
-        </div>
       </SettingsCard>
+
+      {confirmReset ? (
+        <ResetCapDialog
+          busy={resetting}
+          error={resetError}
+          onCancel={() => setConfirmReset(false)}
+          onConfirm={reset}
+        />
+      ) : null}
 
       {leagueCap?.averageSalary ? (
         <AverageSalaryCard data={leagueCap.averageSalary} />
