@@ -33,7 +33,8 @@ function Tile({
 }
 
 /** "$45.0M" — a player's salary where a column is narrow. */
-const salaryShort = (dollars: number) => `$${(dollars / 1_000_000).toFixed(1)}M`;
+const salaryShort = (dollars: number) =>
+  `$${(dollars / 1_000_000).toFixed(1)}M`;
 
 /** Red once a line has been crossed, which is what every cap tile means. */
 const roomTone = (value: number) =>
