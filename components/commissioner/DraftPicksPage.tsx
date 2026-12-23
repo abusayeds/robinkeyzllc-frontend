@@ -1,12 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  FiChevronDown,
-  FiChevronRight,
-  FiLock,
-  FiX,
-} from "react-icons/fi";
+import { FiChevronDown, FiChevronRight, FiLock, FiX } from "react-icons/fi";
 import TeamLogo from "@/components/ui/TeamLogo";
 import {
   UNTRADEABLE_LABEL,
@@ -16,6 +11,7 @@ import {
   useUpdateDraftPickMutation,
   type DraftPick,
   type PickProtectionOutcome,
+  type TaxSeasonPill,
   type TeamRef,
 } from "@/lib/store/api/endpoints/draftApi";
 import { getApiErrorMessage } from "@/lib/store/api/baseApi";
@@ -47,6 +43,54 @@ function protectionSummary(pick: DraftPick) {
   if (pick.note) parts.push(pick.note);
 
   return parts.join(" · ");
+}
+
+type FreezeReason = "secondApron" | "repeatTaxpayer";
+
+const seasonLabel = (startYear: number) =>
+  `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
+
+/**
+ * V7 item 18 — the freeze status box, worked out live from the reason, the
+ * season frozen and the team's recorded Tax Days, with the same rules Avora
+ * applies at the trade deadline (pick-freeze.rules on the server): under the
+ * 2nd apron in 3 of the 4 seasons after the freeze lifts it; over it in 2 of
+ * them keeps it frozen for good and moves it to the end of the round.
+ */
+function freezeStatus(
+  reason: FreezeReason,
+  season: number,
+  teamId: number,
+  taxSeasons: TaxSeasonPill[],
+) {
+  const title = `Frozen · ${reason === "secondApron" ? "2nd apron" : "Repeat Taxpayer"} · since ${seasonLabel(season)}`;
+  if (reason === "repeatTaxpayer") {
+    return {
+      title,
+      text: "Stays frozen until the team\u2019s Repeat Taxpayer status resets.",
+    };
+  }
+  let under = 0;
+  let counted = 0;
+  for (let i = 1; i <= 4; i += 1) {
+    const pill = taxSeasons.find(
+      (row) => row.teamId === teamId && row.seasonStartYear === season + i,
+    )?.status;
+    if (!pill) continue;
+    counted += 1;
+    if (pill !== "overSecondApron") under += 1;
+  }
+  const over = counted - under;
+  if (over >= 2) {
+    return {
+      title,
+      text: `Frozen for good: over the 2nd apron in ${over} of the 4 seasons after the freeze. Move to end of round.`,
+    };
+  }
+  return {
+    title,
+    text: `Unfreezes if under the 2nd apron in 3 of ${seasonLabel(season + 1)} to ${seasonLabel(season + 4)}. So far: ${under} of ${counted} counted.`,
+  };
 }
 
 function useLockBody(onClose: () => void) {
@@ -180,6 +224,8 @@ function EditPickModal({
   teams,
   allPicks,
   lastTradeableYear,
+  currentSeasonStartYear,
+  taxSeasons,
   busy,
   error,
   onClose,
@@ -190,6 +236,8 @@ function EditPickModal({
   allPicks: DraftPick[];
   /** V6 6.1 — a protection can&apos;t roll over past this draft. */
   lastTradeableYear: number;
+  currentSeasonStartYear: number;
+  taxSeasons: TaxSeasonPill[];
   busy: boolean;
   error: string | null;
   onClose: () => void;
@@ -203,6 +251,9 @@ function EditPickModal({
     owedToTeamId: number | null;
     movedToEndOfRound: boolean;
     note: string;
+    frozen?: boolean;
+    frozenReason?: FreezeReason;
+    frozenInSeason?: number;
   }) => void;
 }) {
   const [protectedTopN, setProtectedTopN] = useState(
@@ -230,6 +281,31 @@ function EditPickModal({
   const [movedToEndOfRound, setMovedToEndOfRound] = useState(
     pick.movedToEndOfRound,
   );
+  // V7 item 18 — the freeze section. First-round picks only.
+  const canFreeze = pick.round === 1 && !pick.usedAt;
+  const [frozen, setFrozen] = useState(pick.isFrozen);
+  const [freezeReason, setFreezeReason] = useState<FreezeReason>(
+    pick.frozenReason ?? "secondApron",
+  );
+  const [frozenInSeason, setFrozenInSeason] = useState(
+    pick.frozenInSeason ?? currentSeasonStartYear,
+  );
+  // Seasons up to and including the current one. A freeze older than the
+  // four seasons its rule reads has already been decided.
+  const freezeSeasons = Array.from(
+    { length: 8 },
+    (_, i) => currentSeasonStartYear - i,
+  );
+  if (!freezeSeasons.includes(frozenInSeason))
+    freezeSeasons.push(frozenInSeason);
+  const status = frozen
+    ? freezeStatus(
+        freezeReason,
+        frozenInSeason,
+        pick.currentTeam.id,
+        taxSeasons,
+      )
+    : null;
 
   useLockBody(onClose);
 
@@ -254,7 +330,8 @@ function EditPickModal({
       >
         <div className="flex items-center justify-between border-b border-brand-border px-5 py-3.5">
           <h2 className="text-sm font-semibold text-brand-dark">
-            Edit: {pick.seasonStartYear} {pick.roundLabel} Pick
+            Edit: {pick.seasonStartYear} {pick.roundLabel} Pick ·{" "}
+            {pick.originalTeam.abbr}
           </h2>
           <button
             type="button"
@@ -329,8 +406,7 @@ function EditPickModal({
                     Converts to (optional)
                   </label>
                   <p className="mb-2 text-[11px] text-brand-muted">
-                    The second-round pick it turns into, if it is already
-                    named.
+                    The second-round pick it turns into, if it is already named.
                   </p>
                   <select
                     value={convertsToPickId}
@@ -377,8 +453,8 @@ function EditPickModal({
                   </label>
                   <p className="mb-2 text-[11px] text-brand-muted">
                     In this draft the pick changes hands unprotected. It
-                    can&apos;t roll over past {lastTradeableYear}, the last draft
-                    the league allows trading.
+                    can&apos;t roll over past {lastTradeableYear}, the last
+                    draft the league allows trading.
                   </p>
                   <input
                     type="number"
@@ -412,7 +488,122 @@ function EditPickModal({
             </>
           ) : null}
 
-          {pick.isFrozen && pick.round === 1 ? (
+          <div>
+            <label className="mb-1 block text-xs font-medium text-brand-dark">
+              Note
+            </label>
+            <input
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g., Acquired from DAL"
+              className="w-full rounded-lg border border-brand-border bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-cta/30"
+            />
+          </div>
+
+          {canFreeze ? (
+            <div
+              className="space-y-3 border-t border-brand-border pt-4"
+              data-testid="freeze-section"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-medium text-brand-dark">
+                    Frozen pick
+                  </p>
+                  <p className="text-[11px] text-brand-muted">
+                    Can&apos;t be traded while frozen
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={frozen}
+                  aria-label="Frozen pick"
+                  onClick={() => setFrozen((value) => !value)}
+                  className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+                    frozen ? "bg-brand-cta" : "bg-slate-300"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                      frozen ? "left-[22px]" : "left-0.5"
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {frozen ? (
+                <>
+                  <div>
+                    <p className="mb-1 text-xs font-medium text-brand-dark">
+                      Reason
+                    </p>
+                    <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-brand-border">
+                      {(
+                        [
+                          ["secondApron", "2nd apron"],
+                          ["repeatTaxpayer", "Repeat Taxpayer"],
+                        ] as const
+                      ).map(([value, label]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={freezeReason === value}
+                          onClick={() => setFreezeReason(value)}
+                          className={`px-3 py-2 text-xs font-semibold transition ${
+                            freezeReason === value
+                              ? "bg-brand-cta/10 text-brand-cta-dark"
+                              : "bg-white text-brand-muted hover:bg-brand-soft"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-brand-dark">
+                      Season frozen
+                    </label>
+                    <select
+                      value={frozenInSeason}
+                      onChange={(e) =>
+                        setFrozenInSeason(Number(e.target.value))
+                      }
+                      className="w-full rounded-lg border border-brand-border bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-cta/30"
+                    >
+                      {freezeSeasons.map((season) => (
+                        <option key={season} value={season}>
+                          {seasonLabel(season)} (trade deadline)
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-[11px] text-brand-muted">
+                      This season or earlier. Unfreeze rules count from here.
+                    </p>
+                  </div>
+
+                  {status ? (
+                    <div
+                      className="rounded-lg bg-brand-soft px-3 py-2.5"
+                      data-testid="freeze-status"
+                    >
+                      <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-dark">
+                        <FiLock className="h-3.5 w-3.5" />
+                        {status.title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-brand-muted">
+                        {status.text}
+                      </p>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
+          {pick.isFrozen && frozen && freezeReason === "secondApron" ? (
             <label className="flex items-start gap-2 rounded-lg bg-sky-50 px-3 py-2">
               <input
                 type="checkbox"
@@ -429,18 +620,6 @@ function EditPickModal({
               </span>
             </label>
           ) : null}
-
-          <div>
-            <label className="mb-1 block text-xs font-medium text-brand-dark">
-              Note
-            </label>
-            <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g., Acquired from DAL"
-              className="w-full rounded-lg border border-brand-border bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-cta/30"
-            />
-          </div>
 
           {pick.history.length > 0 ? (
             <div>
@@ -496,8 +675,16 @@ function EditPickModal({
                     : null,
                 owedToTeamId:
                   isProtected && owedToTeamId ? Number(owedToTeamId) : null,
-                movedToEndOfRound,
+                movedToEndOfRound:
+                  frozen && freezeReason === "secondApron"
+                    ? movedToEndOfRound
+                    : false,
                 note: note.trim(),
+                ...(canFreeze
+                  ? frozen
+                    ? { frozen, frozenReason: freezeReason, frozenInSeason }
+                    : { frozen }
+                  : {}),
               })
             }
             className="rounded-lg bg-brand-cta px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-cta-dark disabled:cursor-not-allowed disabled:opacity-50"
@@ -797,6 +984,8 @@ export default function DraftPicksPage() {
           lastTradeableYear={
             (data?.currentSeasonStartYear ?? 0) + (data?.windowDrafts ?? 0) - 1
           }
+          currentSeasonStartYear={data?.currentSeasonStartYear ?? 0}
+          taxSeasons={data?.taxSeasons ?? []}
           busy={updateState.isLoading}
           error={modalError}
           onClose={() => setEdit(null)}

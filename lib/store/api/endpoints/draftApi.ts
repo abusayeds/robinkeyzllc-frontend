@@ -99,8 +99,16 @@ export type DraftPickYear = {
   picks: DraftPick[];
 };
 
+/** V7 item 18 — one team's recorded Tax Day, for the freeze status box. */
+export type TaxSeasonPill = {
+  teamId: number;
+  seasonStartYear: number;
+  status: "under" | "overTax" | "overSecondApron";
+};
+
 export type DraftPickInventory = {
   currentSeasonStartYear: number;
+  taxSeasons: TaxSeasonPill[];
   /** Rule 12.1 — how many drafts ahead picks may be traded. */
   windowDrafts: number;
   allowDraftPickTrading: boolean;
@@ -232,9 +240,17 @@ export const draftApi = baseApi.injectEndpoints({
 
     // Dynamic FA §16: re-copy the global contracts into this league, until
     // the startup draft begins.
-    refreshLeagueContracts: builder.mutation<{ copied: number; refreshedAt: string }, number>({
-      query: (leagueId) => ({ url: `/leagues/${leagueId}/drafts/startup/refresh-contracts`, method: "POST" }),
-      transformResponse: (r: ApiResponse<{ copied: number; refreshedAt: string }>) => unwrap(r),
+    refreshLeagueContracts: builder.mutation<
+      { copied: number; refreshedAt: string },
+      number
+    >({
+      query: (leagueId) => ({
+        url: `/leagues/${leagueId}/drafts/startup/refresh-contracts`,
+        method: "POST",
+      }),
+      transformResponse: (
+        r: ApiResponse<{ copied: number; refreshedAt: string }>,
+      ) => unwrap(r),
       invalidatesTags: ["Draft", "DraftPool"],
     }),
 
@@ -281,6 +297,10 @@ export const draftApi = baseApi.injectEndpoints({
         /** Rule 8.13 — place a frozen pick at the end of the first round. */
         movedToEndOfRound?: boolean;
         note?: string;
+        /** V7 item 18 — freeze or unfreeze a first-round pick by hand. */
+        frozen?: boolean;
+        frozenReason?: "secondApron" | "repeatTaxpayer";
+        frozenInSeason?: number;
       }
     >({
       query: ({ leagueId, pickId, ...body }) => ({

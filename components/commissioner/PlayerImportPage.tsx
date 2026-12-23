@@ -309,22 +309,38 @@ export default function PlayerImportPage() {
     if (!leagueId) return;
     setDownloading(true);
     setError(null);
+    // V7 item 16 — the README (every column: required or optional, what it
+    // is for, format, example) comes down with the template.
+    const files = [
+      ["template", `${activeLeague?.name ?? "league"}-player-import.csv`],
+      [
+        "template/readme",
+        `${activeLeague?.name ?? "league"}-player-import-README.csv`,
+      ],
+    ] as const;
     try {
-      const res = await fetch(
-        `${API_URL}/leagues/${leagueId}/import/template`,
-        {
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        },
+      const blobs = await Promise.all(
+        files.map(async ([path]) => {
+          const res = await fetch(
+            `${API_URL}/leagues/${leagueId}/import/${path}`,
+            {
+              headers: token
+                ? { Authorization: `Bearer ${token}` }
+                : undefined,
+            },
+          );
+          if (!res.ok) throw new Error("Template download failed");
+          return res.blob();
+        }),
       );
-      if (!res.ok) throw new Error("Template download failed");
-
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${activeLeague?.name ?? "league"}-player-import.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      blobs.forEach((blob, i) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = files[i][1];
+        a.click();
+        URL.revokeObjectURL(url);
+      });
     } catch {
       setError("The template could not be downloaded. Try again.");
     } finally {
@@ -500,7 +516,7 @@ export default function PlayerImportPage() {
             <FiDownload className="h-3.5 w-3.5" />
             {downloading
               ? "Preparing…"
-              : "Download the template for this league"}
+              : "Download the template and README for this league"}
           </button>
 
           <ImportGuide />

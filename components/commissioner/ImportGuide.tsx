@@ -14,7 +14,7 @@ import { FiChevronDown, FiChevronRight } from "react-icons/fi";
 
 const STEPS: { text: string; code?: [string, string] }[] = [
   {
-    text: "Download the template. The season columns are already labeled for your league.",
+    text: "Download the template. The season columns are already labeled for your league, and the README that comes with it lists every column: required or optional, what it is for, its format and an example. Optional columns can be left blank.",
   },
   {
     text: "Add one row per player. Type salaries as plain numbers:",
