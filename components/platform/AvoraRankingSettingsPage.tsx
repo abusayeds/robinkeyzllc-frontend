@@ -158,7 +158,9 @@ function Editor({ settings }: { settings: AvoraSettings }) {
         <p className="mt-0.5 text-sm text-brand-muted">
           Each anchor is a position on the ranking, as players per team times
           the league&apos;s team count. A blended score between two anchors
-          gets a share of the cap on a straight line between them.
+          gets a share of the cap on a straight line between them. Below the
+          last anchor the share slides down to the player&apos;s own minimum
+          for his years of service, reached at 13 players per team.
         </p>
         <div className="mt-3 flex items-center gap-2 text-sm">
           <span className="text-brand-muted">Preview for</span>
@@ -240,6 +242,23 @@ function Editor({ settings }: { settings: AvoraSettings }) {
                   </tr>
                 );
               })}
+              <tr className="text-brand-muted">
+                <td className="py-2 pr-3">
+                  {curve?.minimumAnchor?.perTeam ?? 13} (fixed)
+                </td>
+                <td className="py-2 pr-3">His minimum</td>
+                <td className="py-2 pr-3">
+                  {curve?.minimumAnchor?.position
+                    ? `#${curve.minimumAnchor.position}`
+                    : "—"}
+                </td>
+                <td className="py-2 pr-3">
+                  {curve?.minimumAnchor?.score != null
+                    ? curve.minimumAnchor.score.toFixed(2)
+                    : "—"}
+                </td>
+                <td className="py-2" />
+              </tr>
             </tbody>
           </table>
         </div>

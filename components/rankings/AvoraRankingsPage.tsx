@@ -68,7 +68,25 @@ function ContractCell({ row }: { row: AvoraRow }) {
   );
 }
 
-function PlayerDetail({ playerId }: { playerId: number }) {
+/**
+ * V7 item 7: a season he did not reach the game cutoff in is left out of
+ * the blend (the same test the server blends with: no score of his own).
+ */
+function LeftOut({ cutoff }: { cutoff: number }) {
+  return (
+    <td colSpan={3} className="py-1.5 pr-3 text-brand-muted">
+      Under {cutoff} games, left out
+    </td>
+  );
+}
+
+function PlayerDetail({
+  playerId,
+  cutoff,
+}: {
+  playerId: number;
+  cutoff: number;
+}) {
   const { data, isLoading, error } = useAvoraPlayerQuery({ playerId });
 
   if (isLoading) {
@@ -125,15 +143,21 @@ function PlayerDetail({ playerId }: { playerId: number }) {
                   {seasonLabel(data.live.season)} (live)
                 </td>
                 <td className="py-1.5 pr-3">{data.live.gamesPlayed}</td>
-                <td className="py-1.5 pr-3">{fixed(data.live.score)}</td>
-                <td className="py-1.5 pr-3">
-                  {data.live.liveRank ? `#${data.live.liveRank}` : "—"}
-                </td>
-                <td className="py-1.5 pr-3 text-brand-muted">
-                  {data.live.contractRank
-                    ? `Now #${data.live.contractRank} (${SOURCE_LABEL[data.live.contractSource].toLowerCase()})`
-                    : "Unranked"}
-                </td>
+                {data.live.contractSource !== "live" ? (
+                  <LeftOut cutoff={cutoff} />
+                ) : (
+                  <>
+                    <td className="py-1.5 pr-3">{fixed(data.live.score)}</td>
+                    <td className="py-1.5 pr-3">
+                      {data.live.liveRank ? `#${data.live.liveRank}` : "—"}
+                    </td>
+                    <td className="py-1.5 pr-3 text-brand-muted">
+                      {data.live.contractRank
+                        ? `Now #${data.live.contractRank} (${SOURCE_LABEL[data.live.contractSource].toLowerCase()})`
+                        : "Unranked"}
+                    </td>
+                  </>
+                )}
               </tr>
             ) : null}
             {data.seasons.map((s) => (
@@ -145,18 +169,26 @@ function PlayerDetail({ playerId }: { playerId: number }) {
                   ) : null}
                 </td>
                 <td className="py-1.5 pr-3">{s.gamesPlayed}</td>
-                <td className="py-1.5 pr-3">{fixed(s.score)}</td>
-                <td className="py-1.5 pr-3">
-                  {s.liveRank ? `#${s.liveRank}` : "—"}
-                </td>
-                <td className="py-1.5 pr-3">
-                  {s.contractRank ? `#${s.contractRank}` : "Unranked"}
-                  {s.carriedFromSeason ? (
-                    <span className="ml-1 text-brand-muted">
-                      (carried from {seasonLabel(s.carriedFromSeason)})
-                    </span>
-                  ) : null}
-                </td>
+                {s.carriedFromSeason !== null ||
+                s.contractSource !== "live" ||
+                s.score === null ? (
+                  <LeftOut cutoff={cutoff} />
+                ) : (
+                  <>
+                    <td className="py-1.5 pr-3">{fixed(s.score)}</td>
+                    <td className="py-1.5 pr-3">
+                      {s.liveRank ? `#${s.liveRank}` : "—"}
+                    </td>
+                    <td className="py-1.5 pr-3">
+                      {s.contractRank ? `#${s.contractRank}` : "Unranked"}
+                      {s.carriedFromSeason ? (
+                        <span className="ml-1 text-brand-muted">
+                          (carried from {seasonLabel(s.carriedFromSeason)})
+                        </span>
+                      ) : null}
+                    </td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
@@ -207,9 +239,9 @@ export default function AvoraRankingsPage() {
             <p className="mt-0.5 max-w-3xl text-sm text-brand-muted">
               Every player is scored each night from his per-game stats in all
               nine categories, against the top 300 players. The same ranking
-              is used in every league. Contract Rank sets contract money: it
-              uses last season&apos;s locked rank until a player reaches{" "}
-              {data?.gameCutoff ?? 15} games.
+              is used in every league. Contract money comes from a blend of
+              his last three seasons&apos; scores. A season counts once he
+              plays {data?.gameCutoff ?? 15} games.
             </p>
           </div>
           {data?.runDate ? (
@@ -338,7 +370,10 @@ export default function AvoraRankingsPage() {
                     {expanded ? (
                       <tr className="bg-brand-soft/20">
                         <td colSpan={14} className="px-4 py-3">
-                          <PlayerDetail playerId={row.playerId} />
+                          <PlayerDetail
+                            playerId={row.playerId}
+                            cutoff={data.gameCutoff ?? 15}
+                          />
                         </td>
                       </tr>
                     ) : null}

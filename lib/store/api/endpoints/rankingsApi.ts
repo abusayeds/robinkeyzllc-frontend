@@ -125,6 +125,12 @@ export type AvoraPayCurve = {
     score: number;
     amount: number | null;
   })[];
+  /** V7: the fixed anchor at 13 per team, set at each player's own minimum. */
+  minimumAnchor?: {
+    perTeam: number;
+    position: number | null;
+    score: number | null;
+  };
 };
 
 export type AvoraSettings = {
