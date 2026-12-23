@@ -23,10 +23,10 @@ import {
   TbChecklist,
   TbListNumbers,
   TbRobot,
+  TbSettings,
 } from "react-icons/tb";
 import {
   FiUser,
-  FiHelpCircle,
   FiShield,
   FiFileText,
   FiInfo,
@@ -60,13 +60,19 @@ export type NavSection = {
 // open from the pathname alone.
 export const settingsChildren: NavItem[] = [
   { label: "Profile", href: "/settings/profile", icon: FiUser },
-  { label: "Help & Support", href: "/settings/help", icon: FiHelpCircle },
   // V6 (page 42): the support pages.
   { label: "Submit a Ticket", href: "/settings/ticket", icon: FiLifeBuoy },
   { label: "Suggestions", href: "/settings/suggestions", icon: FiMessageSquare },
   { label: "Privacy Policy", href: "/settings/privacy", icon: FiShield },
   { label: "Term & Conditions", href: "/settings/terms", icon: FiFileText },
   { label: "About Us", href: "/settings/about", icon: FiInfo },
+];
+
+// V7 item 8 — a league member also sees the league's settings, read-only.
+const ownerSettingsChildren: NavItem[] = [
+  settingsChildren[0],
+  { label: "League Settings", href: "/league/settings", icon: TbSettings },
+  ...settingsChildren.slice(1),
 ];
 
 export const dashboardNav: NavSection[] = [
@@ -110,6 +116,12 @@ export const dashboardNav: NavSection[] = [
         href: "/league/draft",
         icon: MdOutlineSportsBasketball,
       },
+      // V7 item 19 — the commissioner's calendar, read-only.
+      {
+        label: "League Calendar",
+        href: "/league/calendar",
+        icon: MdOutlineCalendarMonth,
+      },
     ],
   },
   {
@@ -148,7 +160,7 @@ export const dashboardNav: NavSection[] = [
         label: "Settings",
         href: "/settings",
         icon: MdOutlineSettings,
-        children: settingsChildren,
+        children: ownerSettingsChildren,
       },
     ],
   },
@@ -400,7 +412,6 @@ export const pageSubtitles: Record<string, string> = {
   "/my-team": "Your roster, contracts and roster health at a glance.",
   "/settings": "Manage your profile and your league's information pages.",
   "/settings/profile": "Your account details and password.",
-  "/settings/help": "Help and support for this league.",
   "/settings/privacy": "The privacy policy for this league.",
   "/settings/terms": "The terms and conditions for this league.",
   "/settings/about": "About this league.",
@@ -457,7 +468,8 @@ export const pageTitles: Record<string, string> = {
   "/my-team/payroll-simulator": "Payroll Simulator",
   "/settings": "Settings",
   "/settings/profile": "Profile",
-  "/settings/help": "Help & Support",
+  "/league/settings": "League Settings",
+  "/league/calendar": "League Calendar",
   "/settings/privacy": "Privacy Policy",
   "/settings/terms": "Term & Conditions",
   "/settings/about": "About Us",

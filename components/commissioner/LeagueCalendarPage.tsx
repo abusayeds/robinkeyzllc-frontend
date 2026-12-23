@@ -31,7 +31,7 @@ import {
   type CalendarPhase,
 } from "@/lib/store/api";
 
-function getEventIcon(title: string): React.ReactElement {
+export function getEventIcon(title: string): React.ReactElement {
   const lower = title.toLowerCase();
   if (lower.includes("free agency") || lower.includes("free agent")) {
     return <LuHandshake className="h-3.5 w-3.5" />;

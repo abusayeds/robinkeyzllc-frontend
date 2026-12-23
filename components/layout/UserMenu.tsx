@@ -7,7 +7,6 @@ import {
   FiCheck,
   FiChevronLeft,
   FiChevronRight,
-  FiHelpCircle,
   FiLifeBuoy,
   FiMessageSquare,
   FiHome,
@@ -16,7 +15,7 @@ import {
   FiSettings,
 } from "react-icons/fi";
 import { HiOutlineOfficeBuilding, HiOutlineUserGroup } from "react-icons/hi";
-import { TbCrown } from "react-icons/tb";
+import { TbCrown, TbSettings } from "react-icons/tb";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import { ROLE_LABEL, setRole } from "@/lib/store/features/authSlice";
 import {
@@ -317,17 +316,21 @@ export default function UserMenu() {
                   <FiSettings className="h-4 w-4 text-brand-muted" />
                   Account Settings
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    closeMenu();
-                    router.push("/settings/help");
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-brand-dark transition hover:bg-brand-soft"
-                >
-                  <FiHelpCircle className="h-4 w-4 text-brand-muted" />
-                  Help &amp; Support
-                </button>
+                {/* V7 item 8 — the league's settings, read-only, for a
+                    member viewing the league as a team owner. */}
+                {role === "owner" && activeLeague ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeMenu();
+                      router.push("/league/settings");
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-brand-dark transition hover:bg-brand-soft"
+                  >
+                    <TbSettings className="h-4 w-4 text-brand-muted" />
+                    League Settings
+                  </button>
+                ) : null}
                 {/* V6 (page 42): the support pages. */}
                 <button
                   type="button"

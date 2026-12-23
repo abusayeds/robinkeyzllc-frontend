@@ -421,7 +421,14 @@ export default function TeamManagementPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
-  const teams = useMemo(() => data?.teams ?? [], [data]);
+  // V7 item 17 — alphabetical by team name.
+  const teams = useMemo(
+    () =>
+      [...(data?.teams ?? [])].sort((a, b) =>
+        a.name.localeCompare(b.name, "en", { sensitivity: "base" }),
+      ),
+    [data],
+  );
 
   const filtered = useMemo(() => {
     const t = query.trim().toLowerCase();

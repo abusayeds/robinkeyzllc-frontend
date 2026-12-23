@@ -174,7 +174,7 @@ const AVERAGE_STATUS: Record<
  * card shows the working (total, divisor, growth) for a commissioner to check
  * by hand.
  */
-function AverageSalaryCard({ data }: { data: LeagueAverageSalary }) {
+export function AverageSalaryCard({ data }: { data: LeagueAverageSalary }) {
   const status = AVERAGE_STATUS[data.status];
   const grew = data.method === "rollover" || data.status === "projected";
   return (
@@ -335,13 +335,19 @@ export default function SalaryCapSettingsPage() {
   // league's saved cap is 0 and nothing can be scaled from that.
   const thresholds = useMemo(() => {
     if (!form) return null;
+    // The saved cap shows the figures the app actually uses (trades, the
+    // Contracts page, the owners' League Settings page): a season's own
+    // published figures where the Super Admin entered them.
+    if (settings && form.salaryCap === settings.salaryCap) {
+      return settings.thresholds;
+    }
     return Object.fromEntries(
       Object.entries(CAP_MULTIPLIERS).map(([key, multiplier]) => [
         key,
         form.salaryCap * multiplier,
       ]),
     ) as CapThresholds;
-  }, [form]);
+  }, [form, settings]);
 
   if (!leagueId) {
     return (
