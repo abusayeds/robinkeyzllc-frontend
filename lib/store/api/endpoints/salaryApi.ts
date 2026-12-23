@@ -636,6 +636,9 @@ export type LeagueFinancesTeam = {
   capSalary: number;
   capSpace: number | null;
   tier: Tier;
+  /** V7 item 10 — rostered players outside two-way slots, and two-way. */
+  roster: number;
+  twoWay: number;
 };
 
 export type LeagueFinances = {
@@ -646,6 +649,7 @@ export type LeagueFinances = {
     firstApron: number;
     secondApron: number;
   };
+  maxRosterSize: number;
   teams: LeagueFinancesTeam[];
 };
 

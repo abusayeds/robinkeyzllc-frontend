@@ -28,29 +28,10 @@ import {
   type AttentionItem,
   type AttentionSeverity,
   type DashboardEvent,
-  type TeamDashboard,
 } from "@/lib/store/api/endpoints/dashboardApi";
 import { useMyLeaguesQuery } from "@/lib/store/api/endpoints/leagueApi";
 import { useLeagueStandingsQuery } from "@/lib/store/api/endpoints/standingsApi";
-import { TIER_TONE } from "@/lib/store/api/endpoints/salaryApi";
 import { useAppSelector } from "@/lib/store/hooks";
-import { money } from "@/lib/money";
-import { tpeAlsoFrom, tpeLine } from "@/lib/tpe";
-import SourceTradeModal from "@/components/trade-center/SourceTradeModal";
-
-const short = (value: number) => {
-  if (Math.abs(value) >= 1_000_000)
-    return `$${(value / 1_000_000).toFixed(1)}M`;
-  if (Math.abs(value) >= 1_000) return `$${Math.round(value / 1_000)}K`;
-  return `$${value}`;
-};
-
-/** 1st, 2nd, 3rd — the rank chip beside the record. */
-const ordinal = (n: number) => {
-  const suffix = ["th", "st", "nd", "rd"];
-  const value = n % 100;
-  return `${n}${suffix[(value - 20) % 10] ?? suffix[value] ?? suffix[0]}`;
-};
 
 const seasonLabel = (startYear: number) =>
   `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
@@ -78,57 +59,6 @@ const eventDate = (event: DashboardEvent) => {
   const start = formatDate(event.startDate);
   return event.endDate ? `${start} – ${formatDate(event.endDate)}` : start;
 };
-
-function Tile({
-  label,
-  value,
-  sub,
-  tone = "text-brand-dark",
-  href,
-  onClick,
-}: {
-  label: string;
-  value: string;
-  sub?: React.ReactNode;
-  tone?: string;
-  href?: string;
-  onClick?: () => void;
-}) {
-  const body = (
-    <>
-      <p className="text-[11px] font-semibold tracking-[0.12em] text-brand-muted">
-        {label}
-      </p>
-      <p className={`mt-2 text-2xl font-bold ${tone}`}>{value}</p>
-      <div className="mt-2 text-xs text-brand-muted">{sub}</div>
-    </>
-  );
-
-  if (onClick) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        className="rounded-xl border border-brand-border bg-white p-5 text-left shadow-card transition hover:border-brand-cta/40 hover:shadow-md"
-      >
-        {body}
-      </button>
-    );
-  }
-
-  if (href) {
-    return (
-      <Link
-        href={href}
-        className="rounded-xl border border-brand-border bg-white p-5 shadow-card transition hover:border-brand-cta/40 hover:shadow-md"
-      >
-        {body}
-      </Link>
-    );
-  }
-
-  return <Card>{body}</Card>;
-}
 
 const SEVERITY_STYLE: Record<
   AttentionSeverity,
@@ -180,52 +110,6 @@ function Attention({ items }: { items: AttentionItem[] }) {
   );
 }
 
-/**
- * The team's money on one scale, with the thresholds it has passed.
- *
- * Drawn against the second apron so the marks sit in the same place as they do
- * on the commissioner's cap sheet, and a hard cap is drawn heavier than the
- * lines a team may cross (Rule 4.1).
- */
-function CapBar({
-  cap,
-  hardCap,
-}: {
-  cap: TeamDashboard["cap"];
-  hardCap: TeamDashboard["hardCap"];
-}) {
-  if (!cap.isSet) return null;
-
-  const scale = cap.secondApron || cap.salaryCap;
-  const mark = (value: number) => `${Math.min(100, (value / scale) * 100)}%`;
-
-  return (
-    <div className="relative mt-3 h-2 w-full rounded-full bg-brand-soft">
-      <div
-        className="absolute inset-y-0 left-0 rounded-full bg-brand-cta"
-        style={{ width: mark(cap.teamSalary) }}
-      />
-      <span
-        className="absolute inset-y-0 w-px bg-brand-muted/60"
-        style={{ left: mark(cap.salaryCap) }}
-        title={`Salary cap ${money(cap.salaryCap)}`}
-      />
-      <span
-        className="absolute inset-y-0 w-px bg-orange-400"
-        style={{ left: mark(cap.luxuryTax) }}
-        title={`Luxury tax ${money(cap.luxuryTax)}`}
-      />
-      {hardCap.ceiling ? (
-        <span
-          className="absolute -inset-y-0.5 w-0.5 rounded bg-red-500"
-          style={{ left: mark(hardCap.ceiling) }}
-          title={`Hard cap ${money(hardCap.ceiling)}`}
-        />
-      ) : null}
-    </div>
-  );
-}
-
 const ACTIVITY_ICON: Record<ActivityItem["type"], React.ReactNode> = {
   "Trade Accepted": <FiRepeat className="h-4 w-4" />,
   "Draft Pick Traded": <FiLayers className="h-4 w-4" />,
@@ -262,34 +146,30 @@ export default function DashboardPage() {
     { skip: !leagueId },
   );
 
-  // Where this team sits, and how it stands in each of the nine.
-  const myRow = useMemo(
-    () => table?.standings.find((row) => row.id === myTeamId) ?? null,
-    [table, myTeamId],
+  // V7 item 10 — the record on the League Overview card follows the team it
+  // shows; tapping it opens that team's record, as the Record card did.
+  const [recordTeamId, setRecordTeamId] = useState<number | null>(null);
+  const recordRow = useMemo(
+    () => table?.standings.find((row) => row.id === recordTeamId) ?? null,
+    [table, recordTeamId],
   );
-  const myRank = useMemo(() => {
+  const recordRank = useMemo(() => {
     const index = (table?.standings ?? []).findIndex(
-      (row) => row.id === myTeamId,
+      (row) => row.id === recordTeamId,
     );
     return index < 0 ? null : index + 1;
-  }, [table, myTeamId]);
+  }, [table, recordTeamId]);
 
   // Rank within the conference, which the record modal shows beside the
   // overall one. The table is already in rank order, so position in the
   // filtered list is the answer.
-  const myConferenceRank = useMemo(() => {
-    if (!myRow) return null;
+  const recordConferenceRank = useMemo(() => {
+    if (!recordRow) return null;
     const index = (table?.standings ?? [])
-      .filter((row) => row.conference === myRow.conference)
-      .findIndex((row) => row.id === myTeamId);
+      .filter((row) => row.conference === recordRow.conference)
+      .findIndex((row) => row.id === recordTeamId);
     return index < 0 ? null : index + 1;
-  }, [table, myRow, myTeamId]);
-
-  const [standingsOpen, setStandingsOpen] = useState(false);
-
-
-  // V6 5.3 — the trade a tapped exception came from.
-  const [openTradeId, setOpenTradeId] = useState<number | null>(null);
+  }, [table, recordRow, recordTeamId]);
 
   if (!leagueId) {
     return (
@@ -326,8 +206,7 @@ export default function DashboardPage() {
     );
   }
 
-  const { team, cap, hardCap, roster, attention, upcoming, activity } = data;
-  const nextEvent = upcoming[0];
+  const { team, attention, upcoming, activity } = data;
 
   return (
     <div className="space-y-5">
@@ -344,174 +223,24 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile
-          label="RECORD"
-          value={
-            myRow
-              ? `${myRow.w}-${myRow.l}${myRow.t > 0 ? `-${myRow.t}` : ""}`
-              : "0-0"
-          }
-          onClick={() => setStandingsOpen(true)}
-          sub={
-            <span className="flex items-center gap-2">
-              {myRank ? (
-                <span className="rounded-full bg-brand-cta/15 px-2 py-0.5 text-[11px] font-semibold text-brand-cta-dark">
-                  {ordinal(myRank)}
-                </span>
-              ) : null}
-              <span>
-                {(table?.settledWeeks ?? 0) > 0
-                  ? `${table?.settledWeeks} week${table?.settledWeeks === 1 ? "" : "s"} played`
-                  : "No week settled yet"}
-              </span>
-            </span>
-          }
-        />
-
-        <Tile
-          label="TEAM SALARY"
-          value={cap.isSet ? short(cap.teamSalary) : money(cap.teamSalary)}
-          href="/my-team/contracts"
-          sub={
-            <span
-              className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${TIER_TONE[cap.tier]}`}
-            >
-              {cap.tierLabel}
-            </span>
-          }
-        />
-
-        <Tile
-          label="CAP SPACE"
-          value={cap.capSpace === null ? "—" : short(cap.capSpace)}
-          tone={
-            cap.capSpace !== null && cap.capSpace < 0
-              ? "text-red-500"
-              : "text-brand-cta-dark"
-          }
-          href="/my-team/payroll-simulator"
-          sub={
-            cap.isSet
-              ? `Cap ${short(cap.salaryCap)} · Tax ${short(cap.luxuryTax)}`
-              : "The commissioner has not set a salary cap."
-          }
-        />
-
-        <Tile
-          label="ROSTER"
-          value={`${roster.rosterForMinimum}${roster.maxRosterSize > 0 ? ` / ${roster.maxRosterSize}` : ""}`}
-          tone={
-            roster.overMaximum || roster.belowMinimum
-              ? "text-amber-600"
-              : "text-brand-dark"
-          }
-          href="/my-team"
-          sub={
-            [
-              roster.twoWay > 0 ? `${roster.twoWay} two-way` : null,
-              roster.injuredReserve > 0 ? `${roster.injuredReserve} IR` : null,
-              roster.rightsHeld > 0 ? `${roster.rightsHeld} rights held` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ") || `Minimum ${roster.minRosterSize}`
-          }
-        />
-      </div>
-
-      {attention.length > 0 ? <Attention items={attention} /> : null}
-
-      {/* V6 (Team owner dashboard): League finances replaces category
-          standings; notifications and Recent news sit beside it. */}
+      {/* V7 item 10 — League Overview at the top: the record, roster and
+          cap tiles moved into it. Notifications and Recent news beside it. */}
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-        <LeagueFinancesCard leagueId={leagueId} myTeamId={team.id} />
+        <LeagueFinancesCard
+          leagueId={leagueId}
+          myTeamId={team.id}
+          standings={table?.standings ?? []}
+          onRecordClick={(teamId) => setRecordTeamId(teamId)}
+        />
         <div className="space-y-5">
           <NotificationsCard leagueId={leagueId} />
           <RecentNewsCard leagueId={leagueId} />
         </div>
       </div>
 
+      {attention.length > 0 ? <Attention items={attention} /> : null}
+
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <Card>
-          <CardHeader title="Cap Sheet" href="/my-team/contracts" />
-          <dl className="space-y-2 text-sm">
-            {[
-              { label: "Payroll", value: cap.payroll },
-              { label: "Dead money", value: cap.deadMoney },
-              { label: "Cap holds", value: cap.capHolds },
-            ].map((row) => (
-              <div key={row.label} className="flex justify-between">
-                <dt className="text-brand-muted">{row.label}</dt>
-                <dd className="font-medium text-brand-dark">
-                  {money(row.value)}
-                </dd>
-              </div>
-            ))}
-            <div className="flex justify-between border-t border-brand-border pt-2">
-              <dt className="font-semibold text-brand-dark">Team salary</dt>
-              <dd className="font-bold text-brand-dark">
-                {money(cap.teamSalary)}
-              </dd>
-            </div>
-          </dl>
-
-          <CapBar cap={cap} hardCap={hardCap} />
-
-          {hardCap.apron ? (
-            <p
-              className={`mt-3 text-xs font-medium ${
-                hardCap.pass ? "text-brand-dark" : "text-red-600"
-              }`}
-            >
-              <span className="font-semibold">
-                Hard cap · {hardCap.apronLabel}.
-              </span>{" "}
-              {hardCap.message}
-              {hardCap.triggerLabel ? ` ${hardCap.triggerLabel}.` : ""}
-            </p>
-          ) : null}
-
-          {data.exceptions.length > 0 ? (
-            <div className="mt-3 border-t border-brand-border pt-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
-                Trade exceptions
-              </p>
-              <ul className="mt-1.5 space-y-1">
-                {data.exceptions.map((row) => {
-                  // V6 5.3 — "Jae Crowder TPE · $10.2M · expires Jan 15";
-                  // tapping it opens the trade it came from.
-                  const text = tpeLine(row.label, row.remaining, row.expiresAt);
-                  const also = tpeAlsoFrom(row.alsoFrom);
-                  return (
-                    <li key={row.id} className="text-xs">
-                      {row.sourceTradeId ? (
-                        <button
-                          type="button"
-                          onClick={() => setOpenTradeId(row.sourceTradeId!)}
-                          className="text-left font-medium text-brand-dark underline decoration-dotted underline-offset-2 hover:text-brand-cta-dark"
-                          title="Open the trade it came from"
-                          data-testid={`tpe-${row.id}`}
-                        >
-                          {text}
-                        </button>
-                      ) : (
-                        <span className="font-medium text-brand-dark">
-                          {text}
-                        </span>
-                      )}
-                      {also ? (
-                        <span className="block text-[11px] text-brand-muted">
-                          {also}
-                        </span>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : null}
-        </Card>
-
         <Card>
           <CardHeader title="League Calendar" />
           {upcoming.length === 0 ? (
@@ -627,20 +356,13 @@ export default function DashboardPage() {
       </div>
 
       <StandingsModal
-        open={standingsOpen}
+        open={recordTeamId !== null}
         leagueId={data.league.id}
         leagueName={data.league.name}
-        team={myRow}
-        rank={myRank}
-        conferenceRank={myConferenceRank}
-        onClose={() => setStandingsOpen(false)}
-      />
-
-      <SourceTradeModal
-        leagueId={data.league.id}
-        tradeId={openTradeId}
-        myTeamId={team.id}
-        onClose={() => setOpenTradeId(null)}
+        team={recordRow}
+        rank={recordRank}
+        conferenceRank={recordConferenceRank}
+        onClose={() => setRecordTeamId(null)}
       />
     </div>
   );

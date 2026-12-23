@@ -588,6 +588,8 @@ export type ConflictPanel = {
   blocking: { offerId: number; player: string; reason: string }[];
 };
 
+export type ContractValueZone = "bargain" | "fair" | "overpaid";
+
 type L = { leagueId: number };
 type LT = L & { teamId: number };
 
@@ -752,6 +754,12 @@ export const dfaApi = baseApi.injectEndpoints({
       transformResponse: (r: ApiResponse<SignedView>) => unwrap(r),
       providesTags: ["Dfa"],
     }),
+    // V7 item 14 — the card's Bargain / Fair / Overpaid zone. Never dollars.
+    dfaContractValue: builder.query<{ zone: ContractValueZone | null }, L & { playerId: number }>({
+      query: (a) => `${base(a.leagueId)}/contract-value/${a.playerId}`,
+      transformResponse: (r: ApiResponse<{ zone: ContractValueZone | null }>) => unwrap(r),
+      providesTags: ["Dfa", "Rosters"],
+    }),
     dfaPause: builder.mutation<unknown, number>({
       query: (leagueId) => ({ url: `${base(leagueId)}/pause`, method: "POST" }),
       invalidatesTags: ["Dfa"],
@@ -795,5 +803,6 @@ export const {
   useDfaSignedQuery,
   useDfaSignedViewQuery,
   useDfaPauseMutation,
+  useDfaContractValueQuery,
   useDfaResumeMutation,
 } = dfaApi;
