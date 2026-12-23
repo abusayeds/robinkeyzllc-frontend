@@ -231,6 +231,7 @@ const ACTIVITY_ICON: Record<ActivityItem["type"], React.ReactNode> = {
   "Draft Pick Traded": <FiLayers className="h-4 w-4" />,
   "Player Signed": <FiUserPlus className="h-4 w-4" />,
   "Free Agent Signed": <FiUserPlus className="h-4 w-4" />,
+  "Extension Signed": <FiUserPlus className="h-4 w-4" />,
   "Player Waived": <FiUserMinus className="h-4 w-4" />,
   "Player Drafted": <FiLayers className="h-4 w-4" />,
 };

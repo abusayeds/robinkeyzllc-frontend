@@ -30,6 +30,10 @@ const iconConfig: Record<
     icon: <FiUserPlus className="h-4 w-4" />,
     tone: "bg-brand-cta/15 text-brand-cta-dark",
   },
+  "Extension Signed": {
+    icon: <FiUserPlus className="h-4 w-4" />,
+    tone: "bg-brand-cta/15 text-brand-cta-dark",
+  },
   "Player Waived": {
     icon: <FiUserMinus className="h-4 w-4" />,
     tone: "bg-amber-100 text-amber-700",

@@ -5,6 +5,7 @@ export type TransactionType =
   | "Trade Accepted"
   | "Player Signed"
   | "Free Agent Signed"
+  | "Extension Signed"
   | "Player Waived"
   | "Player Drafted"
   | "Draft Pick Traded";
