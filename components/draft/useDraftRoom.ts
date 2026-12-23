@@ -76,7 +76,20 @@ export function useDraftRoom(kind: DraftKind) {
   const [start, startState] = useStartDraftMutation();
   const [pick, pickState] = useMakePickMutation();
 
-  const { queue, toggle, remove } = useDraftQueue(board.data?.id);
+  const { queue, toggle, remove, autoPick, setAutoPick, savingPreferences } =
+    useDraftQueue(leagueId, kind, board.data);
+
+  // V7 item 24 — every pick (anyone's, or Avora's) takes a player out of the
+  // pool and can change salaries, so the pool is read again when the count
+  // of picks made moves.
+  const made = board.data?.made;
+  const refetchPool = pool.refetch;
+  const [seenMade, setSeenMade] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (made === undefined) return;
+    if (seenMade !== undefined && made !== seenMade) void refetchPool();
+    setSeenMade(made);
+  }, [made, seenMade, refetchPool]);
 
   const [search, setSearch] = useState("");
   const [position, setPosition] = useState("All");
@@ -220,6 +233,9 @@ export function useDraftRoom(kind: DraftKind) {
     queuedPlayers,
     toggleQueue: toggle,
     removeFromQueue: remove,
+    autoPick,
+    setAutoPick,
+    savingPreferences,
 
     myPicks,
     nextPick,

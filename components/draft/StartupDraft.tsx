@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FiBookmark, FiSearch, FiStar, FiX } from "react-icons/fi";
 import PlayerDetailModal from "@/components/my-team/PlayerDetailModal";
 import { getApiErrorMessage } from "@/lib/store/api/baseApi";
@@ -32,6 +32,9 @@ function Tile({
   );
 }
 
+/** "$45.0M" — a player's salary where a column is narrow. */
+const salaryShort = (dollars: number) => `$${(dollars / 1_000_000).toFixed(1)}M`;
+
 /** Red once a line has been crossed, which is what every cap tile means. */
 const roomTone = (value: number) =>
   value < 0 ? "text-red-500" : "text-brand-cta-dark";
@@ -40,13 +43,20 @@ export default function StartupDraft() {
   const room = useDraftRoom("startup");
   const leagueId = room.leagueId;
 
-  const { data: salaries } = useLeagueSalariesQuery(
+  const { data: salaries, refetch: refetchSalaries } = useLeagueSalariesQuery(
     { leagueId: leagueId as number },
     { skip: !leagueId },
   );
   const { data: teamList } = useLeagueTeamsQuery(leagueId as number, {
     skip: !leagueId,
   });
+
+  // V7 item 24 — "Your Team" is the team's actual salary from the players it
+  // has drafted, so it is read again after every pick, anyone's.
+  const made = room.board?.made;
+  useEffect(() => {
+    if (made !== undefined && leagueId) void refetchSalaries();
+  }, [made, leagueId, refetchSalaries]);
 
   const [boardPreview, setBoardPreview] = useState<Set<number>>(new Set());
   const [detail, setDetail] = useState<number | null>(null);
@@ -109,26 +119,33 @@ export default function StartupDraft() {
   const cap = salaries?.cap ?? null;
   const payroll = myTeam?.totalCommitted ?? 0;
   // V6 — cap holds count toward cap room only, never the tax or aprons.
-  const taxPayroll =
-    myTeam?.taxSalary ?? payroll - (myTeam?.capHolds ?? 0);
+  const taxPayroll = myTeam?.taxSalary ?? payroll - (myTeam?.capHolds ?? 0);
 
   /**
-   * The cap lines, measured against what the team is already committed to.
+   * V7 item 24 — two different financials.
    *
-   * A startup pick writes no contract — the source feed carries no salaries,
-   * which is why the pool reports `contract: null` — so a drafted player adds
-   * nothing to payroll yet and the preview cannot price him either. The tiles
-   * therefore report the team's real position rather than a hypothetical one,
-   * and the preview panel counts players instead of dollars.
+   * "Your Team" (the row across the top) is the team's actual position: the
+   * salaries of the players it has drafted, each arriving on his real NBA
+   * contract. "Your Cap Position" (the card on the right) is what it would
+   * be if the players on his draft board were drafted too: the current
+   * salary plus theirs.
    */
-  const lines: [string, number][] = cap
-    ? [
-        ["Cap Space", cap.salaryCap - payroll],
-        ["Luxury Tax", cap.luxuryTax - taxPayroll],
-        ["First Apron", cap.firstApron - taxPayroll],
-        ["Second Apron", cap.secondApron - taxPayroll],
-      ]
-    : [];
+  const linesFor = (total: number, tax: number): [string, number][] =>
+    cap
+      ? [
+          ["Cap Space", cap.salaryCap - total],
+          ["Luxury Tax", cap.luxuryTax - tax],
+          ["First Apron", cap.firstApron - tax],
+          ["Second Apron", cap.secondApron - tax],
+        ]
+      : [];
+  const lines = linesFor(payroll, taxPayroll);
+  const boardSalary = previewPlayers.reduce(
+    (sum, player) => sum + (player.salary ?? 0),
+    0,
+  );
+  const projectedPayroll = payroll + boardSalary;
+  const projectedLines = linesFor(projectedPayroll, taxPayroll + boardSalary);
 
   return (
     <div className="space-y-5">
@@ -226,7 +243,7 @@ export default function StartupDraft() {
                     <th className="px-2 py-2 text-left">Player</th>
                     <th className="px-2 py-2 text-center">Pos</th>
                     <th className="px-2 py-2 text-center">Age</th>
-                    <th className="px-2 py-2 text-right">Team</th>
+                    <th className="px-2 py-2 text-right">Salary</th>
                     <th className="px-2 py-2 text-center">PTS</th>
                     <th className="px-2 py-2 text-center">REB</th>
                     <th className="px-2 py-2 text-center">AST</th>
@@ -275,11 +292,18 @@ export default function StartupDraft() {
                         <td className="px-2 py-2 text-center text-brand-muted">
                           {player.age ?? "—"}
                         </td>
-                        {/* The design priced this column. A startup pool has
-                            no salary source, so it names his NBA team, which
-                            is what the pool actually knows about him. */}
-                        <td className="px-2 py-2 text-right font-semibold text-brand-cta-dark">
-                          {player.nbaTeam?.abbreviation ?? "—"}
+                        {/* V7 item 24 — his current-season salary. */}
+                        <td
+                          className="px-2 py-2 text-right font-semibold text-brand-cta-dark"
+                          data-testid="pool-salary"
+                        >
+                          {player.salary !== null ? (
+                            salaryShort(player.salary)
+                          ) : (
+                            <span className="font-normal text-brand-muted">
+                              No contract
+                            </span>
+                          )}
                         </td>
                         <td className="px-2 py-2 text-center">
                           {player.stats ? player.stats.pts.toFixed(1) : "—"}
@@ -407,8 +431,11 @@ export default function StartupDraft() {
                     </span>
                   </button>
                   <span className="flex shrink-0 items-center gap-2">
+                    {/* V7 item 24 — his salary in place of his points. */}
                     <span className="font-semibold text-brand-cta-dark">
-                      {player.stats ? `${player.stats.pts.toFixed(1)}` : "—"}
+                      {player.salary !== null
+                        ? salaryShort(player.salary)
+                        : "No contract"}
                     </span>
                     <button
                       type="button"
@@ -440,11 +467,14 @@ export default function StartupDraft() {
                 <dl className="space-y-1 text-xs">
                   <div className="flex justify-between">
                     <dt className="text-brand-muted">Total Salary</dt>
-                    <dd className="font-semibold text-brand-dark">
-                      {moneyFull(payroll)}
+                    <dd
+                      className="font-semibold text-brand-dark"
+                      data-testid="cap-position-total"
+                    >
+                      {moneyFull(projectedPayroll)}
                     </dd>
                   </div>
-                  {lines.map(([label, value]) => (
+                  {projectedLines.map(([label, value]) => (
                     <div key={label} className="flex justify-between">
                       <dt className="text-brand-muted">{label}</dt>
                       <dd
@@ -457,12 +487,10 @@ export default function StartupDraft() {
                     </div>
                   ))}
                 </dl>
-                {/* A startup pick carries no salary, so nothing here can be a
-                    forecast. Saying so is better than a tile that silently
-                    never moves. */}
                 <p className="mt-2 rounded bg-brand-soft px-2 py-1 text-[10px] text-brand-muted">
-                  Startup picks carry no contract yet, so drafting does not move
-                  these figures.
+                  Your current salary plus the {previewPlayers.length}{" "}
+                  {previewPlayers.length === 1 ? "player" : "players"} on your
+                  draft board.
                 </p>
               </>
             )}
@@ -471,6 +499,9 @@ export default function StartupDraft() {
           <DraftQueue
             items={room.queuedPlayers}
             compact
+            autoPick={room.autoPick}
+            onAutoPick={room.setAutoPick}
+            savingAutoPick={room.savingPreferences}
             onRemove={room.removeFromQueue}
             onSelect={setDetail}
           />

@@ -1,52 +1,47 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { DraftKind } from "@/lib/store/api/endpoints/draftApi";
+import {
+  useSetDraftPreferencesMutation,
+  type DraftBoard,
+} from "@/lib/store/api/endpoints/draftLiveApi";
 
 /**
- * The viewer's own shortlist for a draft.
+ * The viewer's own queue and Auto Pick switch for a draft.
  *
- * Nobody else sees it and the server has no model for it, so it is not league
- * data — the same call Trade Finder's saved players made. But unlike a saved
- * player it is wanted during a live draft, where a refresh in the middle of a
- * round should not wipe it, so it is kept in `localStorage` per draft rather
- * than in page state.
+ * V7 item 24 — kept on the server, per team, because Avora picks from the
+ * queue: as soon as the team's pick comes up when Auto Pick is on, or when
+ * its timer runs out when it is off. The page keeps a local copy so a star
+ * click shows at once, and sends the whole queue with each change.
  *
- * Every read and write is guarded: `localStorage` throws in a private window
- * and can come back empty after site data is cleared, and a draft room that
- * crashes for that is worse than one that forgets a shortlist.
+ * A viewer with no team in the league (a commissioner watching) has no
+ * settings to save, so the queue stays on this page only.
  */
-export function useDraftQueue(draftId: number | undefined) {
-  const key = draftId === undefined ? null : `avora.draftQueue.${draftId}`;
-
+export function useDraftQueue(
+  leagueId: number | undefined,
+  kind: DraftKind,
+  board: DraftBoard | undefined,
+) {
+  const saved = board?.myPreferences ?? null;
   const [queue, setQueue] = useState<number[]>([]);
+  const [save, saveState] = useSetDraftPreferencesMutation();
 
+  // Take the server's queue when the draft (or the viewer's team) changes.
+  const draftId = board?.id;
+  const savedKey = saved ? saved.queue.join(",") : null;
   useEffect(() => {
-    if (!key) return;
-    try {
-      const raw = window.localStorage.getItem(key);
-      const parsed = raw ? JSON.parse(raw) : [];
-      setQueue(
-        Array.isArray(parsed)
-          ? parsed.filter((id): id is number => typeof id === "number")
-          : [],
-      );
-    } catch {
-      setQueue([]);
-    }
-  }, [key]);
+    if (saved) setQueue(saved.queue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftId, savedKey]);
 
   const write = useCallback(
     (next: number[]) => {
       setQueue(next);
-      if (!key) return;
-      try {
-        window.localStorage.setItem(key, JSON.stringify(next));
-      } catch {
-        // Private mode, or the quota is full. The shortlist still works for
-        // this page view.
-      }
+      if (!leagueId || !saved) return;
+      void save({ leagueId, kind, queue: next });
     },
-    [key],
+    [leagueId, kind, saved, save],
   );
 
   const toggle = useCallback(
@@ -64,5 +59,21 @@ export function useDraftQueue(draftId: number | undefined) {
     [queue, write],
   );
 
-  return { queue, toggle, remove };
+  const setAutoPick = useCallback(
+    (autoPick: boolean) => {
+      if (!leagueId || !saved) return;
+      void save({ leagueId, kind, autoPick });
+    },
+    [leagueId, kind, saved, save],
+  );
+
+  return {
+    queue,
+    toggle,
+    remove,
+    /** Null for a viewer with no team: there is no switch to show. */
+    autoPick: saved ? saved.autoPick : null,
+    setAutoPick,
+    savingPreferences: saveState.isLoading,
+  };
 }

@@ -16,11 +16,18 @@ export default function DraftQueue({
   compact = false,
   onRemove,
   onSelect,
+  autoPick = null,
+  onAutoPick,
+  savingAutoPick = false,
 }: {
   items: PoolPlayer[];
   compact?: boolean;
   onRemove: (playerId: number) => void;
   onSelect: (playerId: number) => void;
+  /** V7 item 24 — the team's own switch; null for a viewer with no team. */
+  autoPick?: boolean | null;
+  onAutoPick?: (on: boolean) => void;
+  savingAutoPick?: boolean;
 }) {
   return (
     <div className="rounded-xl border border-brand-border bg-white p-4 shadow-card">
@@ -28,17 +35,30 @@ export default function DraftQueue({
         <h3 className="text-sm font-semibold text-brand-dark">
           {compact ? "Draft Queue" : "My Queue"}
         </h3>
-        {compact ? (
-          // Was a toggle with no handler. Auto-pick is not optional — the
-          // server takes the best available player the moment a clock runs
-          // out, or a draft could stall on one absent owner — so it reads as
-          // the statement it always was.
-          <span className="flex items-center gap-1.5 text-[11px] text-brand-muted">
+        {compact && autoPick !== null ? (
+          // V7 item 24 — off by default, set by each owner for his own team.
+          // On: Avora picks from the queue (then by Avora rank) as soon as
+          // his pick comes up. Off: Avora picks only if his timer runs out.
+          <label className="flex items-center gap-1.5 text-[11px] text-brand-muted">
             Auto Pick
-            <span className="rounded-full bg-brand-cta/15 px-1.5 py-0.5 text-[10px] font-bold text-brand-cta-dark">
-              Always on
-            </span>
-          </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoPick}
+              aria-label="Auto Pick"
+              disabled={savingAutoPick}
+              onClick={() => onAutoPick?.(!autoPick)}
+              className={`relative h-5 w-9 shrink-0 rounded-full transition disabled:opacity-60 ${
+                autoPick ? "bg-brand-cta" : "bg-slate-300"
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
+                  autoPick ? "left-[18px]" : "left-0.5"
+                }`}
+              />
+            </button>
+          </label>
         ) : null}
       </div>
 

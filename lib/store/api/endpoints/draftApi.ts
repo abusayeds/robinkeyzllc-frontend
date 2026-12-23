@@ -185,6 +185,9 @@ export type DraftSettings = {
     contractsAvailable: boolean;
     /** How many players the global contract database has terms for. */
     contractsReferenced: number;
+    /** V7 item 24 — when the league last copied the global contracts. */
+    contractsSyncedAt: string | null;
+    contractsSynced: boolean;
   };
 };
 
@@ -202,6 +205,8 @@ export type PoolPlayer = {
   headshot: string | null;
   takenBy: { id: number; abbr: string } | null;
   contract: string | null;
+  /** V7 item 24 — his salary for the draft's season; null for none. */
+  salary: number | null;
   /** Last completed season. Null before any lines have been synced. */
   stats: PoolSeasonAverage | null;
 };
@@ -227,6 +232,8 @@ export type DraftPool = {
   total: number;
   /** The season the `stats` on each row belong to. Null before a backfill. */
   statsSeason: number | null;
+  /** V7 item 24 — false until the league has copied the global contracts. */
+  contractsSynced: boolean;
   players: PoolPlayer[];
 };
 

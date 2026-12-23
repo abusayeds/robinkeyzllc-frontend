@@ -55,6 +55,8 @@ export type DraftBoard = {
 
   /** Null for a commissioner or Super Admin who holds no team in this league. */
   myTeamId: number | null;
+  /** V7 item 24 — the viewer's own Auto Pick switch and queue. */
+  myPreferences: { autoPick: boolean; queue: number[] } | null;
 
   /**
    * The server's own clock, so a browser whose time is wrong can correct for
@@ -91,7 +93,9 @@ export const draftLiveApi = baseApi.injectEndpoints({
         method: "POST",
       }),
       transformResponse: (r: ApiResponse<DraftBoard>) => unwrap(r),
-      invalidatesTags: ["Draft"],
+      // V7 item 24 — starting syncs the contracts, and Auto Pick may make
+      // the first picks at once.
+      invalidatesTags: ["Draft", "DraftPool", "Rosters", "Salaries"],
     }),
 
     makePick: builder.mutation<
@@ -114,6 +118,40 @@ export const draftLiveApi = baseApi.injectEndpoints({
         "Salaries",
       ],
     }),
+
+    /** V7 item 24 — the owner's Auto Pick switch and queue. */
+    setDraftPreferences: builder.mutation<
+      DraftBoard,
+      {
+        leagueId: number;
+        kind: DraftKind;
+        autoPick?: boolean;
+        queue?: number[];
+      }
+    >({
+      query: ({ leagueId, kind, ...body }) => ({
+        url: `/leagues/${leagueId}/drafts/${kind}/preferences`,
+        method: "PUT",
+        body,
+      }),
+      transformResponse: (r: ApiResponse<DraftBoard>) => unwrap(r),
+      // The board comes back with it; written straight into the cache
+      // rather than refetched, since the queue changes with every star.
+      async onQueryStarted({ leagueId, kind }, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(
+            draftLiveApi.util.upsertQueryData(
+              "draftBoard",
+              { leagueId, kind },
+              data,
+            ),
+          );
+        } catch {
+          // The room's next poll shows the server's state.
+        }
+      },
+    }),
   }),
 });
 
@@ -121,4 +159,5 @@ export const {
   useDraftBoardQuery,
   useStartDraftMutation,
   useMakePickMutation,
+  useSetDraftPreferencesMutation,
 } = draftLiveApi;

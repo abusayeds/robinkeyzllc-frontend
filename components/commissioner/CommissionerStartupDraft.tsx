@@ -642,8 +642,17 @@ export default function CommissionerStartupDraft() {
                               <span className="text-brand-muted">—</span>
                             )}
                           </td>
-                          <td className="px-2 py-2 text-right text-brand-muted">
-                            {player.contract ?? "Not synced"}
+                          {/* V7 item 24 — his current salary once this league
+                              holds its copy of the contracts. */}
+                          <td
+                            className="px-2 py-2 text-right text-brand-muted"
+                            data-testid="preview-salary"
+                          >
+                            {!pool?.contractsSynced
+                              ? "Not synced"
+                              : player.salary !== null
+                                ? `$${(player.salary / 1_000_000).toFixed(1)}M`
+                                : "No contract"}
                           </td>
                         </tr>
                       ))}
