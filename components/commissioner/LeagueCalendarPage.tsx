@@ -501,12 +501,14 @@ export default function LeagueCalendarPage() {
                 title={
                   nextSeasonExists
                     ? `${upcomingSeason} already has a calendar. Pick it from the list above.`
-                    : `Copy the ${calendar.season} dates forward into ${upcomingSeason}`
+                    : `Copy the ${calendar.season} dates forward into ${upcomingSeason}. Contracts roll over on its Contract Years Roll Over date.`
                 }
                 className="inline-flex items-center gap-1.5 rounded-lg border border-brand-border px-3.5 py-2 text-sm font-semibold text-brand-dark transition hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <LuCalendarClock className="h-3.5 w-3.5" />
-                {rollingOver ? "Creating…" : `Start ${upcomingSeason}`}
+                {rollingOver
+                  ? "Creating…"
+                  : `Create ${upcomingSeason} calendar`}
               </button>
             </>
           ) : null}
