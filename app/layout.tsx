@@ -10,8 +10,8 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "RobinKey | Fantasy League Management",
-  description: "RobinKey — manage your dynasty league, roster, and cap.",
+  title: "Avora Fantasy | League Management",
+  description: "Avora Fantasy — manage your dynasty league, roster, and cap.",
   manifest: "/manifest.json",
   icons: {
     icon: [
