@@ -86,7 +86,12 @@ export const CONTRACT_TYPE_LABEL: Record<DfaContractType, string> = {
   tenDay: "10-Day",
 };
 
-export type TeamLite = { id: number; name: string; abbr: string; logo: string | null };
+export type TeamLite = {
+  id: number;
+  name: string;
+  abbr: string;
+  logo: string | null;
+};
 
 export type DfaStatus = {
   style: "auction" | "dynamic";
@@ -97,7 +102,8 @@ export type DfaStatus = {
   pausedAt: string | null;
   temperature: "hot" | "normal" | "cold" | null;
   temperaturePct: number | null;
-  startedLate: boolean;
+  /** V8 item 1: "Offseason free agency" or "In-season rules since Jan 8". */
+  modeLabel: string | null;
   dates: Record<
     | "ownWindowAt"
     | "moratoriumAt"
@@ -158,7 +164,12 @@ export type Breakdown = {
 export type BoardPlayer = {
   profileId: number;
   leaguePlayerId: number;
-  player: { id: number; name: string; position: string | null; headshot: string | null };
+  player: {
+    id: number;
+    name: string;
+    position: string | null;
+    headshot: string | null;
+  };
   status: "onMarket" | "agreed";
   rank: number | null;
   age: number;
@@ -189,7 +200,11 @@ export type TeamFinances = {
   hardCap: { apron: string; amount: number } | null;
 };
 
-export type Board = { status: DfaStatus; teamFinances: TeamFinances | null; players: BoardPlayer[] };
+export type Board = {
+  status: DfaStatus;
+  teamFinances: TeamFinances | null;
+  players: BoardPlayer[];
+};
 
 /** V6: one of the team's earlier offers to this player, with his reply. */
 export type PreviousOffer = {
@@ -245,7 +260,12 @@ export type CapImpact = {
     /** Room under the tax line (cap holds don't count). */
     taxRoom?: number;
     projected: boolean;
-    lines: { cap: number; tax: number; firstApron: number; secondApron: number };
+    lines: {
+      cap: number;
+      tax: number;
+      firstApron: number;
+      secondApron: number;
+    };
     lands: { level: "green" | "amber" | "red" | string; text: string };
   }[];
   summary: string;
@@ -292,7 +312,10 @@ export type OfferScreen = {
     breakdown: Breakdown;
     position: string | null;
   };
-  market: { temperature: "hot" | "normal" | "cold" | null; temperaturePct: number };
+  market: {
+    temperature: "hot" | "normal" | "cold" | null;
+    temperaturePct: number;
+  };
   team: {
     teamId: number;
     tier: string;
@@ -305,7 +328,11 @@ export type OfferScreen = {
   };
   fundingOptions: FundingOption[];
   /** §20: what he'd need at each length (and his range at it, free agency). */
-  neededByYears?: { years: number; average: number; range: { low: number; high: number } | null }[];
+  neededByYears?: {
+    years: number;
+    average: number;
+    range: { low: number; high: number } | null;
+  }[];
   fill: {
     funding: DfaFunding;
     contractType: DfaContractType;
@@ -358,7 +385,10 @@ export type OfferInput = {
   teamOption?: boolean;
   guaranteedAmounts?: number[];
   groupId?: number | null;
-  newGroup?: { mode: "firstToAccept" | "priority"; timeoutDefault: "confirm" | "pass" } | null;
+  newGroup?: {
+    mode: "firstToAccept" | "priority";
+    timeoutDefault: "confirm" | "pass";
+  } | null;
   confirmSwitchRoute?: boolean;
   final?: boolean;
 };
@@ -385,7 +415,14 @@ export type Group = {
   pendingOfferId: number | null;
   pendingDeadline: string | null;
   hold: number;
-  offers: { id: number; status: DfaOfferStatus; year1: number; rank: number | null; leaguePlayerId: number; name: string }[];
+  offers: {
+    id: number;
+    status: DfaOfferStatus;
+    year1: number;
+    rank: number | null;
+    leaguePlayerId: number;
+    name: string;
+  }[];
 };
 
 export type AcceptedDeal = {
@@ -409,7 +446,11 @@ export type AcceptedDeal = {
   warning: string | null;
 };
 
-export type Accepted = { deals: AcceptedDeal[]; suggestedOrder: number[]; paused: boolean };
+export type Accepted = {
+  deals: AcceptedDeal[];
+  suggestedOrder: number[];
+  paused: boolean;
+};
 
 export type OfferSheet = {
   offerId: number;
@@ -436,7 +477,12 @@ export type SntRequest = {
 
 export type Inbox = {
   offerSheetIds: number[];
-  priorityPending: { id: number; pendingOfferId: number | null; pendingDeadline: string | null; timeoutDefault: string }[];
+  priorityPending: {
+    id: number;
+    pendingOfferId: number | null;
+    pendingDeadline: string | null;
+    timeoutDefault: string;
+  }[];
   signAndTradeRequests: SntRequest[];
 };
 
@@ -447,7 +493,13 @@ export type Deal = {
   signedVia: string;
   fundingLabel: string;
   isSignAndTrade: boolean;
-  years: { seasonStartYear: number; salary: number; optionType: string | null; guaranteeType: string; guaranteedAmount: number | null }[];
+  years: {
+    seasonStartYear: number;
+    salary: number;
+    optionType: string | null;
+    guaranteeType: string;
+    guaranteedAmount: number | null;
+  }[];
   total: number;
   length: number;
 } | null;
@@ -456,7 +508,12 @@ export type SignedPlayer = {
   profileId: number;
   seasonStartYear: number;
   leaguePlayerId: number;
-  player: { id: number; name: string; position: string | null; headshot: string | null };
+  player: {
+    id: number;
+    name: string;
+    position: string | null;
+    headshot: string | null;
+  };
   decidedAt: string | null;
   deal: Deal;
 };
@@ -535,7 +592,11 @@ type SignedViewHead = {
 
 export type SignedView =
   | (SignedViewHead & { access: "owner"; offers: SignedViewOwnerOffer[] })
-  | (SignedViewHead & { access: "full"; agent: Record<string, unknown>; offers: SignedViewFullOffer[] });
+  | (SignedViewHead & {
+      access: "full";
+      agent: Record<string, unknown>;
+      offers: SignedViewFullOffer[];
+    });
 
 export type ExtensionPreview = {
   problems: string[];
@@ -565,13 +626,23 @@ export type ExtensionScreen =
       legalChangePcts: number[];
       offersLeft: number;
       neededByYears?: { years: number; average: number }[];
-      fill: { salaries: number[]; shape: Shape; changePct: number; playerOption: boolean; note: string | null };
+      fill: {
+        salaries: number[];
+        shape: Shape;
+        changePct: number;
+        playerOption: boolean;
+        note: string | null;
+      };
       note: string;
       lastOffer: OwnOffer | null;
       previousOffers?: PreviousOffer[];
     };
 
-export type ExtensionInput = { salaries: number[]; playerOption?: boolean; teamOption?: boolean };
+export type ExtensionInput = {
+  salaries: number[];
+  playerOption?: boolean;
+  teamOption?: boolean;
+};
 
 export type TradeAssetInput = {
   kind: "player" | "draftPick" | "tradeException" | string;
@@ -584,7 +655,12 @@ export type TradeAssetInput = {
 
 export type ConflictPanel = {
   teamId: number;
-  conflicts: { offerId: number; player: string; reason: string; groupId: number | null }[];
+  conflicts: {
+    offerId: number;
+    player: string;
+    reason: string;
+    groupId: number | null;
+  }[];
   blocking: { offerId: number; player: string; reason: string }[];
 };
 
@@ -621,26 +697,52 @@ export const dfaApi = baseApi.injectEndpoints({
       transformResponse: (r: ApiResponse<Inbox>) => unwrap(r),
       providesTags: ["Dfa"],
     }),
-    dfaOfferScreen: builder.query<OfferScreen, LT & { leaguePlayerId: number }>({
-      query: (a) => `${team(a)}/players/${a.leaguePlayerId}/offer`,
-      transformResponse: (r: ApiResponse<OfferScreen>) => unwrap(r),
-      providesTags: ["Dfa"],
-    }),
+    dfaOfferScreen: builder.query<OfferScreen, LT & { leaguePlayerId: number }>(
+      {
+        query: (a) => `${team(a)}/players/${a.leaguePlayerId}/offer`,
+        transformResponse: (r: ApiResponse<OfferScreen>) => unwrap(r),
+        providesTags: ["Dfa"],
+      },
+    ),
     dfaPreview: builder.mutation<OfferPreview, LT & { offer: OfferInput }>({
-      query: (a) => ({ url: `${team(a)}/offers/preview`, method: "POST", body: a.offer }),
+      query: (a) => ({
+        url: `${team(a)}/offers/preview`,
+        method: "POST",
+        body: a.offer,
+      }),
       transformResponse: (r: ApiResponse<OfferPreview>) => unwrap(r),
     }),
-    dfaFix: builder.mutation<{ salaries: number[]; problems: string[]; liveCheck: LiveCheck }, LT & { offer: OfferInput }>({
-      query: (a) => ({ url: `${team(a)}/offers/fix`, method: "POST", body: a.offer }),
-      transformResponse: (r: ApiResponse<{ salaries: number[]; problems: string[]; liveCheck: LiveCheck }>) => unwrap(r),
+    dfaFix: builder.mutation<
+      { salaries: number[]; problems: string[]; liveCheck: LiveCheck },
+      LT & { offer: OfferInput }
+    >({
+      query: (a) => ({
+        url: `${team(a)}/offers/fix`,
+        method: "POST",
+        body: a.offer,
+      }),
+      transformResponse: (
+        r: ApiResponse<{
+          salaries: number[];
+          problems: string[];
+          liveCheck: LiveCheck;
+        }>,
+      ) => unwrap(r),
     }),
     dfaSend: builder.mutation<OwnOffer, LT & { offer: OfferInput }>({
-      query: (a) => ({ url: `${team(a)}/offers`, method: "POST", body: a.offer }),
+      query: (a) => ({
+        url: `${team(a)}/offers`,
+        method: "POST",
+        body: a.offer,
+      }),
       transformResponse: (r: ApiResponse<OwnOffer>) => unwrap(r),
       invalidatesTags: ["Dfa"],
     }),
     dfaWithdraw: builder.mutation<unknown, LT & { offerId: number }>({
-      query: (a) => ({ url: `${team(a)}/offers/${a.offerId}/withdraw`, method: "POST" }),
+      query: (a) => ({
+        url: `${team(a)}/offers/${a.offerId}/withdraw`,
+        method: "POST",
+      }),
       invalidatesTags: ["Dfa"],
     }),
     dfaGroups: builder.query<Group[], LT>({
@@ -650,21 +752,46 @@ export const dfaApi = baseApi.injectEndpoints({
     }),
     dfaUpdateGroup: builder.mutation<
       unknown,
-      LT & { groupId: number; patch: { mode?: Group["mode"]; timeoutDefault?: Group["timeoutDefault"]; order?: number[] } }
+      LT & {
+        groupId: number;
+        patch: {
+          mode?: Group["mode"];
+          timeoutDefault?: Group["timeoutDefault"];
+          order?: number[];
+        };
+      }
     >({
-      query: (a) => ({ url: `${team(a)}/groups/${a.groupId}`, method: "PATCH", body: a.patch }),
+      query: (a) => ({
+        url: `${team(a)}/groups/${a.groupId}`,
+        method: "PATCH",
+        body: a.patch,
+      }),
       invalidatesTags: ["Dfa"],
     }),
     dfaReorderGroups: builder.mutation<unknown, LT & { order: number[] }>({
-      query: (a) => ({ url: `${team(a)}/groups/order`, method: "PUT", body: { order: a.order } }),
+      query: (a) => ({
+        url: `${team(a)}/groups/order`,
+        method: "PUT",
+        body: { order: a.order },
+      }),
       invalidatesTags: ["Dfa"],
     }),
     dfaUngroup: builder.mutation<unknown, LT & { offerId: number }>({
-      query: (a) => ({ url: `${team(a)}/offers/${a.offerId}/ungroup`, method: "POST" }),
+      query: (a) => ({
+        url: `${team(a)}/offers/${a.offerId}/ungroup`,
+        method: "POST",
+      }),
       invalidatesTags: ["Dfa"],
     }),
-    dfaAnswerPriority: builder.mutation<unknown, LT & { groupId: number; confirm: boolean }>({
-      query: (a) => ({ url: `${team(a)}/groups/${a.groupId}/priority`, method: "POST", body: { confirm: a.confirm } }),
+    dfaAnswerPriority: builder.mutation<
+      unknown,
+      LT & { groupId: number; confirm: boolean }
+    >({
+      query: (a) => ({
+        url: `${team(a)}/groups/${a.groupId}/priority`,
+        method: "POST",
+        body: { confirm: a.confirm },
+      }),
       invalidatesTags: ["Dfa"],
     }),
     dfaAccepted: builder.query<Accepted, LT>({
@@ -672,7 +799,10 @@ export const dfaApi = baseApi.injectEndpoints({
       transformResponse: (r: ApiResponse<Accepted>) => unwrap(r),
       providesTags: ["Dfa"],
     }),
-    dfaConfirm: builder.mutation<unknown, LT & { offerId: number; acknowledge?: boolean }>({
+    dfaConfirm: builder.mutation<
+      unknown,
+      LT & { offerId: number; acknowledge?: boolean }
+    >({
       query: (a) => ({
         url: `${team(a)}/accepted/${a.offerId}/confirm`,
         method: "POST",
@@ -685,11 +815,21 @@ export const dfaApi = baseApi.injectEndpoints({
       transformResponse: (r: ApiResponse<OfferSheet>) => unwrap(r),
       providesTags: ["Dfa"],
     }),
-    dfaRespondToSheet: builder.mutation<unknown, LT & { offerId: number; match: boolean }>({
-      query: (a) => ({ url: `${team(a)}/offer-sheets/${a.offerId}`, method: "POST", body: { match: a.match } }),
+    dfaRespondToSheet: builder.mutation<
+      unknown,
+      LT & { offerId: number; match: boolean }
+    >({
+      query: (a) => ({
+        url: `${team(a)}/offer-sheets/${a.offerId}`,
+        method: "POST",
+        body: { match: a.match },
+      }),
       invalidatesTags: ["Dfa", "Rosters", "Salaries"],
     }),
-    dfaExtensionScreen: builder.query<ExtensionScreen, LT & { leaguePlayerId: number }>({
+    dfaExtensionScreen: builder.query<
+      ExtensionScreen,
+      LT & { leaguePlayerId: number }
+    >({
       query: (a) => `${team(a)}/extensions/${a.leaguePlayerId}`,
       transformResponse: (r: ApiResponse<ExtensionScreen>) => unwrap(r),
       providesTags: ["Dfa"],
@@ -698,11 +838,22 @@ export const dfaApi = baseApi.injectEndpoints({
       ExtensionPreview,
       LT & { leaguePlayerId: number; offer: ExtensionInput }
     >({
-      query: (a) => ({ url: `${team(a)}/extensions/${a.leaguePlayerId}/preview`, method: "POST", body: a.offer }),
+      query: (a) => ({
+        url: `${team(a)}/extensions/${a.leaguePlayerId}/preview`,
+        method: "POST",
+        body: a.offer,
+      }),
       transformResponse: (r: ApiResponse<ExtensionPreview>) => unwrap(r),
     }),
-    dfaExtensionSend: builder.mutation<OwnOffer, LT & { leaguePlayerId: number; offer: ExtensionInput }>({
-      query: (a) => ({ url: `${team(a)}/extensions/${a.leaguePlayerId}`, method: "POST", body: a.offer }),
+    dfaExtensionSend: builder.mutation<
+      OwnOffer,
+      LT & { leaguePlayerId: number; offer: ExtensionInput }
+    >({
+      query: (a) => ({
+        url: `${team(a)}/extensions/${a.leaguePlayerId}`,
+        method: "POST",
+        body: a.offer,
+      }),
       transformResponse: (r: ApiResponse<OwnOffer>) => unwrap(r),
       invalidatesTags: ["Dfa", "ContractActions"],
     }),
@@ -711,7 +862,10 @@ export const dfaApi = baseApi.injectEndpoints({
       transformResponse: (r: ApiResponse<SntRequest[]>) => unwrap(r),
       providesTags: ["Dfa"],
     }),
-    dfaSntPropose: builder.mutation<unknown, LT & { offer: OfferInput; package: TradeAssetInput[] }>({
+    dfaSntPropose: builder.mutation<
+      unknown,
+      LT & { offer: OfferInput; package: TradeAssetInput[] }
+    >({
       query: (a) => ({
         url: `${team(a)}/sign-and-trades`,
         method: "POST",
@@ -719,28 +873,54 @@ export const dfaApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["Dfa", "Trades"],
     }),
-    dfaSntRevise: builder.mutation<unknown, LT & { offerId: number; offer: OfferInput }>({
-      query: (a) => ({ url: `${team(a)}/sign-and-trades/${a.offerId}`, method: "PATCH", body: { offer: a.offer } }),
+    dfaSntRevise: builder.mutation<
+      unknown,
+      LT & { offerId: number; offer: OfferInput }
+    >({
+      query: (a) => ({
+        url: `${team(a)}/sign-and-trades/${a.offerId}`,
+        method: "PATCH",
+        body: { offer: a.offer },
+      }),
       invalidatesTags: ["Dfa", "Trades"],
     }),
     dfaSntPull: builder.mutation<unknown, LT & { offerId: number }>({
-      query: (a) => ({ url: `${team(a)}/sign-and-trades/${a.offerId}/pull`, method: "POST" }),
+      query: (a) => ({
+        url: `${team(a)}/sign-and-trades/${a.offerId}/pull`,
+        method: "POST",
+      }),
       invalidatesTags: ["Dfa", "Trades"],
     }),
     dfaSntComplete: builder.mutation<unknown, LT & { offerId: number }>({
-      query: (a) => ({ url: `${team(a)}/sign-and-trades/${a.offerId}/complete`, method: "POST" }),
+      query: (a) => ({
+        url: `${team(a)}/sign-and-trades/${a.offerId}/complete`,
+        method: "POST",
+      }),
       invalidatesTags: ["Dfa", "Trades", "Rosters", "Salaries"],
     }),
-    dfaTradeConflicts: builder.mutation<ConflictPanel, LT & { assets: TradeAssetInput[]; tradeId?: number }>({
+    dfaTradeConflicts: builder.mutation<
+      ConflictPanel,
+      LT & { assets: TradeAssetInput[]; tradeId?: number }
+    >({
       query: (a) => ({
         url: `${team(a)}/trade-conflicts`,
         method: "POST",
-        body: { assets: a.assets, ...(a.tradeId ? { tradeId: a.tradeId } : {}) },
+        body: {
+          assets: a.assets,
+          ...(a.tradeId ? { tradeId: a.tradeId } : {}),
+        },
       }),
       transformResponse: (r: ApiResponse<ConflictPanel>) => unwrap(r),
     }),
-    dfaResolveConflicts: builder.mutation<{ withdrawn: number }, LT & { offerIds: number[] }>({
-      query: (a) => ({ url: `${team(a)}/trade-conflicts/resolve`, method: "POST", body: { offerIds: a.offerIds } }),
+    dfaResolveConflicts: builder.mutation<
+      { withdrawn: number },
+      LT & { offerIds: number[] }
+    >({
+      query: (a) => ({
+        url: `${team(a)}/trade-conflicts/resolve`,
+        method: "POST",
+        body: { offerIds: a.offerIds },
+      }),
       transformResponse: (r: ApiResponse<{ withdrawn: number }>) => unwrap(r),
       invalidatesTags: ["Dfa"],
     }),
@@ -755,9 +935,13 @@ export const dfaApi = baseApi.injectEndpoints({
       providesTags: ["Dfa"],
     }),
     // V7 item 14 — the card's Bargain / Fair / Overpaid zone. Never dollars.
-    dfaContractValue: builder.query<{ zone: ContractValueZone | null }, L & { playerId: number }>({
+    dfaContractValue: builder.query<
+      { zone: ContractValueZone | null },
+      L & { playerId: number }
+    >({
       query: (a) => `${base(a.leagueId)}/contract-value/${a.playerId}`,
-      transformResponse: (r: ApiResponse<{ zone: ContractValueZone | null }>) => unwrap(r),
+      transformResponse: (r: ApiResponse<{ zone: ContractValueZone | null }>) =>
+        unwrap(r),
       providesTags: ["Dfa", "Rosters"],
     }),
     dfaPause: builder.mutation<unknown, number>({
@@ -765,7 +949,10 @@ export const dfaApi = baseApi.injectEndpoints({
       invalidatesTags: ["Dfa"],
     }),
     dfaResume: builder.mutation<unknown, number>({
-      query: (leagueId) => ({ url: `${base(leagueId)}/resume`, method: "POST" }),
+      query: (leagueId) => ({
+        url: `${base(leagueId)}/resume`,
+        method: "POST",
+      }),
       invalidatesTags: ["Dfa"],
     }),
   }),

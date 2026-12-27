@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { FiAlertTriangle, FiChevronDown, FiChevronRight, FiX } from "react-icons/fi";
+import {
+  FiAlertTriangle,
+  FiChevronDown,
+  FiChevronRight,
+  FiX,
+} from "react-icons/fi";
 import { getApiErrorMessage } from "@/lib/store/api";
 import {
   STATUS_LABEL,
@@ -13,10 +18,12 @@ import { money as fullMoney } from "@/lib/money";
 
 export { money, shortMoney } from "@/lib/money";
 
-export const errorText = (e: unknown, fallback: string) => getApiErrorMessage(e, fallback);
+export const errorText = (e: unknown, fallback: string) =>
+  getApiErrorMessage(e, fallback);
 export const errorStatus = (e: unknown) => (e as { status?: number })?.status;
 
-export const seasonLabel = (y: number) => `${y}-${String((y + 1) % 100).padStart(2, "0")}`;
+export const seasonLabel = (y: number) =>
+  `${y}-${String((y + 1) % 100).padStart(2, "0")}`;
 
 export const dateTime = (iso: string | null | undefined) =>
   iso
@@ -40,16 +47,38 @@ export const dateOnly = (iso: string | null | undefined) =>
     : "—";
 
 /**
+ * V8 item 1: a calendar event's date, with its time and "ET" when the event
+ * has a time ("Dec 24, 2026, 12:00 PM ET"); an event at 12:00 AM ET shows the
+ * date only.
+ */
+export const eventDate = (iso: string | null | undefined) => {
+  if (!iso) return "—";
+  const at = new Date(iso);
+  const time = at.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "America/New_York",
+  });
+  return time === "12:00 AM" ? dateOnly(iso) : `${dateOnly(iso)}, ${time} ET`;
+};
+
+/**
  * §20 "Average per year math", the same as the server's fillByShape:
  * Year 1 = average ÷ (1 ± change × (years − 1) ÷ 2); the yearly step rounded
  * down to whole dollars; leftover dollars on Year 1 (Rising) or the last
  * year (Declining), so the total is exactly average × years.
  */
-export function fillByShape(average: number, years: number, shape: Exclude<Shape, "custom">, changePct: number) {
+export function fillByShape(
+  average: number,
+  years: number,
+  shape: Exclude<Shape, "custom">,
+  changePct: number,
+) {
   if (years < 1) return [];
   const avg = Math.round(average);
   const total = avg * years;
-  if (shape === "flat" || changePct === 0 || years === 1) return Array.from({ length: years }, () => avg);
+  if (shape === "flat" || changePct === 0 || years === 1)
+    return Array.from({ length: years }, () => avg);
   const c = changePct / 100;
   const sign = shape === "rising" ? 1 : -1;
   const steps = (years * (years - 1)) / 2;
@@ -62,27 +91,46 @@ export function fillByShape(average: number, years: number, shape: Exclude<Shape
   }
 }
 
-function layOut(total: number, years: number, sign: 1 | -1, step: number, steps: number) {
+function layOut(
+  total: number,
+  years: number,
+  sign: 1 | -1,
+  step: number,
+  steps: number,
+) {
   if (sign === 1) {
     const base = Math.floor((total - step * steps) / years);
     const leftover = total - step * steps - base * years;
-    return Array.from({ length: years }, (_, i) => base + step * i + (i === 0 ? leftover : 0));
+    return Array.from(
+      { length: years },
+      (_, i) => base + step * i + (i === 0 ? leftover : 0),
+    );
   }
   const base = Math.floor((total + step * steps) / years);
   const leftover = total + step * steps - base * years;
-  return Array.from({ length: years }, (_, i) => base - step * i + (i === years - 1 ? leftover : 0));
+  return Array.from(
+    { length: years },
+    (_, i) => base - step * i + (i === years - 1 ? leftover : 0),
+  );
 }
 
 /** Salaries from a fixed Year 1 ("Use maximum"), like the server's fromYear1. */
-export function fromYear1(year1: number, years: number, shape: Shape, pct: number) {
+export function fromYear1(
+  year1: number,
+  years: number,
+  shape: Shape,
+  pct: number,
+) {
   const y1 = Math.round(year1);
-  const step = shape === "flat" || shape === "custom" ? 0 : Math.floor((y1 * pct) / 100);
+  const step =
+    shape === "flat" || shape === "custom" ? 0 : Math.floor((y1 * pct) / 100);
   const sign = shape === "declining" ? -1 : 1;
   return Array.from({ length: years }, (_, i) => y1 + sign * step * i);
 }
 
 export const totalOf = (s: number[]) => s.reduce((a, b) => a + b, 0);
-export const averageOf = (s: number[]) => (s.length ? totalOf(s) / s.length : 0);
+export const averageOf = (s: number[]) =>
+  s.length ? totalOf(s) / s.length : 0;
 
 export function Modal({
   open,
@@ -109,7 +157,10 @@ export function Modal({
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-brand-dark/50 p-4" onMouseDown={onClose}>
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-brand-dark/50 p-4"
+      onMouseDown={onClose}
+    >
       <div
         className={`flex max-h-[92vh] w-full flex-col rounded-xl bg-white shadow-xl ${wide ? "max-w-5xl" : "max-w-lg"}`}
         onMouseDown={(e) => e.stopPropagation()}
@@ -117,7 +168,9 @@ export function Modal({
         <div className="flex items-start justify-between border-b border-brand-border px-5 py-3.5">
           <div>
             <h2 className="text-base font-semibold text-brand-dark">{title}</h2>
-            {subtitle ? <p className="text-xs text-brand-muted">{subtitle}</p> : null}
+            {subtitle ? (
+              <p className="text-xs text-brand-muted">{subtitle}</p>
+            ) : null}
           </div>
           <button
             type="button"
@@ -129,7 +182,9 @@ export function Modal({
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer ? <div className="border-t border-brand-border px-5 py-3">{footer}</div> : null}
+        {footer ? (
+          <div className="border-t border-brand-border px-5 py-3">{footer}</div>
+        ) : null}
       </div>
     </div>
   );
@@ -145,26 +200,46 @@ export function ErrorBanner({ message }: { message: string | null }) {
   );
 }
 
-export function Notice({ tone = "amber", children }: { tone?: "amber" | "green" | "blue" | "red"; children: ReactNode }) {
+export function Notice({
+  tone = "amber",
+  children,
+}: {
+  tone?: "amber" | "green" | "blue" | "red";
+  children: ReactNode;
+}) {
   const cls = {
     amber: "bg-amber-50 text-amber-800",
     green: "bg-emerald-50 text-emerald-800",
     blue: "bg-sky-50 text-sky-800",
     red: "bg-red-50 text-red-700",
   }[tone];
-  return <div className={`rounded-lg px-4 py-2.5 text-sm ${cls}`}>{children}</div>;
+  return (
+    <div className={`rounded-lg px-4 py-2.5 text-sm ${cls}`}>{children}</div>
+  );
 }
 
 export function StatusPill({ status }: { status: DfaOfferStatus }) {
   const tone =
-    status === "agreed" || status === "signed" || status === "matched" || status === "signedAndTraded"
+    status === "agreed" ||
+    status === "signed" ||
+    status === "matched" ||
+    status === "signedAndTraded"
       ? "bg-emerald-100 text-emerald-800"
-      : status === "countered" || status === "matchWindow" || status === "awaitingApproval" || status === "final"
+      : status === "countered" ||
+          status === "matchWindow" ||
+          status === "awaitingApproval" ||
+          status === "final"
         ? "bg-amber-100 text-amber-800"
         : status === "sent"
           ? "bg-sky-100 text-sky-800"
           : "bg-gray-100 text-gray-600";
-  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{STATUS_LABEL[status]}</span>;
+  return (
+    <span
+      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}
+    >
+      {STATUS_LABEL[status]}
+    </span>
+  );
 }
 
 export const btn = {
@@ -188,7 +263,9 @@ export const fieldLabel = "block text-xs font-medium text-brand-dark";
 
 /** "$7,950,000" for whole dollars; "" for nothing typed. */
 export const dollars = (n: number | null | undefined) =>
-  n === null || n === undefined || Number.isNaN(n) ? "" : `$${Math.round(n).toLocaleString("en-US")}`;
+  n === null || n === undefined || Number.isNaN(n)
+    ? ""
+    : `$${Math.round(n).toLocaleString("en-US")}`;
 
 /**
  * V6 (page 16, screen fix 1): a salary field. Opens the number keypad and
@@ -235,7 +312,9 @@ export function MoneyInput({
         setText(dollars(value));
       }}
       onChange={(e) => {
-        const digits = e.target.value.replace(/[^\d]/g, "").replace(/^0+(?=\d)/, "");
+        const digits = e.target.value
+          .replace(/[^\d]/g, "")
+          .replace(/^0+(?=\d)/, "");
         setText(digits ? dollars(Number(digits)) : "");
         if (digits) onChange(Number(digits));
       }}
@@ -248,7 +327,11 @@ export function MoneyInput({
  * this free agency (or season, for extensions), newest first. Closed by
  * default.
  */
-export function PreviousOffersPanel({ offers }: { offers: PreviousOffer[] | undefined }) {
+export function PreviousOffersPanel({
+  offers,
+}: {
+  offers: PreviousOffer[] | undefined;
+}) {
   const [open, setOpen] = useState(false);
   if (!offers || offers.length === 0) return null;
   return (
@@ -260,7 +343,11 @@ export function PreviousOffersPanel({ offers }: { offers: PreviousOffer[] | unde
         aria-expanded={open}
       >
         <span>Previous offers ({offers.length})</span>
-        {open ? <FiChevronDown className="h-4 w-4" /> : <FiChevronRight className="h-4 w-4" />}
+        {open ? (
+          <FiChevronDown className="h-4 w-4" />
+        ) : (
+          <FiChevronRight className="h-4 w-4" />
+        )}
       </button>
       {open ? (
         <ul className="divide-y divide-brand-border border-t border-brand-border text-xs">
@@ -269,12 +356,17 @@ export function PreviousOffersPanel({ offers }: { offers: PreviousOffer[] | unde
               <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-brand-muted">{dateTime(o.at)}</span>
                 <span className="font-semibold text-brand-dark">
-                  {o.years} yr{o.years === 1 ? "" : "s"} · {fullMoney(o.average)} / yr
+                  {o.years} yr{o.years === 1 ? "" : "s"} ·{" "}
+                  {fullMoney(o.average)} / yr
                 </span>
               </div>
               <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-brand-muted">
-                  {o.playerOption ? "Player option" : o.teamOption ? "Team option" : "No option"}
+                  {o.playerOption
+                    ? "Player option"
+                    : o.teamOption
+                      ? "Team option"
+                      : "No option"}
                   {o.final ? " · sealed final" : ""}
                 </span>
                 <span className="text-brand-dark">{o.reply}</span>
@@ -287,9 +379,17 @@ export function PreviousOffersPanel({ offers }: { offers: PreviousOffer[] | unde
   );
 }
 
-export function salaryLine(salaries: number[], playerOption?: boolean, teamOption?: boolean) {
+export function salaryLine(
+  salaries: number[],
+  playerOption?: boolean,
+  teamOption?: boolean,
+) {
   const years = salaries.length;
   const total = totalOf(salaries);
-  const opt = playerOption ? " · player option" : teamOption ? " · team option" : "";
+  const opt = playerOption
+    ? " · player option"
+    : teamOption
+      ? " · team option"
+      : "";
   return `${years} yr${years === 1 ? "" : "s"} · $${(total / 1_000_000).toFixed(1)}M total${opt}`;
 }
