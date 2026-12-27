@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { FiVolume2, FiVolumeX } from "react-icons/fi";
+import { useRedirectIfSignedIn } from "@/components/auth/useRedirectIfSignedIn";
 
 const VOLUME = 0.4;
 
@@ -17,6 +18,7 @@ const VOLUME = 0.4;
 const CUTOFF_SECONDS = 5.6;
 
 export default function OnboardingView() {
+  const redirecting = useRedirectIfSignedIn();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [muted, setMuted] = useState(false);
   const [ended, setEnded] = useState(false);
@@ -98,6 +100,7 @@ export default function OnboardingView() {
     setMuted(next);
   }
 
+  if (redirecting) return null;
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-black">
       <video

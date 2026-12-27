@@ -20,8 +20,10 @@ import {
   useLoginMutation,
 } from "@/lib/store/api";
 import { clearFlow } from "@/lib/auth-flow";
+import { useRedirectIfSignedIn } from "@/components/auth/useRedirectIfSignedIn";
 
 export default function LoginView() {
+  const redirecting = useRedirectIfSignedIn();
   const router = useRouter();
   const dispatch = useAppDispatch();
   const [login, { isLoading }] = useLoginMutation();
@@ -62,6 +64,7 @@ export default function LoginView() {
     }
   }
 
+  if (redirecting) return null;
   return (
     <AuthShell>
       <AuthHeading

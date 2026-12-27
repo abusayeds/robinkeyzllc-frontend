@@ -19,14 +19,21 @@ export const userApi = baseApi.injectEndpoints({
       transformResponse: (response: ApiResponse<TokenOnly>) => unwrap(response),
     }),
 
-    verifyEmailOtp: builder.mutation<AuthUser, { otp: string; token: string }>({
+    // The verified user comes back with a session token, so sign-up ends
+    // signed in.
+    verifyEmailOtp: builder.mutation<
+      AuthUser & { token: string },
+      { otp: string; token: string }
+    >({
       query: ({ otp, token }) => ({
         url: "/users/verify-email-otp",
         method: "POST",
         body: { otp },
         headers: { Authorization: `Bearer ${token}` },
       }),
-      transformResponse: (response: ApiResponse<AuthUser>) => unwrap(response),
+      transformResponse: (
+        response: ApiResponse<AuthUser & { token: string }>,
+      ) => unwrap(response),
     }),
 
     resendEmailOtp: builder.mutation<unknown, { token: string }>({

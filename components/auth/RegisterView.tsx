@@ -13,8 +13,10 @@ import {
 } from "@/components/auth/ui";
 import { getApiErrorMessage, useRegisterMutation } from "@/lib/store/api";
 import { saveFlowToken } from "@/lib/auth-flow";
+import { useRedirectIfSignedIn } from "@/components/auth/useRedirectIfSignedIn";
 
 export default function RegisterView() {
+  const redirecting = useRedirectIfSignedIn();
   const router = useRouter();
   const [register, { isLoading }] = useRegisterMutation();
   const [form, setForm] = useState({ discord: "", email: "", password: "" });
@@ -48,6 +50,7 @@ export default function RegisterView() {
     }
   }
 
+  if (redirecting) return null;
   return (
     <AuthShell>
       <AuthHeading

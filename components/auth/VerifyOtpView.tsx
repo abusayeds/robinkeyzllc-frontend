@@ -23,13 +23,17 @@ import {
   saveResetStepToken,
   type AuthFlow,
 } from "@/lib/auth-flow";
+import { useAppDispatch } from "@/lib/store/hooks";
+import { startSession } from "@/lib/store/session";
 
 const LENGTH = 6;
 
 export default function VerifyOtpView() {
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const searchParams = useSearchParams();
-  const flow: AuthFlow = searchParams.get("flow") === "reset" ? "reset" : "signup";
+  const flow: AuthFlow =
+    searchParams.get("flow") === "reset" ? "reset" : "signup";
 
   const [digits, setDigits] = useState<string[]>(Array(LENGTH).fill(""));
   const [token, setToken] = useState<string | null>(null);
@@ -119,8 +123,12 @@ export default function VerifyOtpView() {
 
     try {
       if (flow === "signup") {
-        await verifyEmail({ otp: code, token }).unwrap();
+        const { token: sessionToken, ...user } = await verifyEmail({
+          otp: code,
+          token,
+        }).unwrap();
         clearFlow("signup");
+        startSession(dispatch, { token: sessionToken, user });
         router.push("/account-created");
         return;
       }
