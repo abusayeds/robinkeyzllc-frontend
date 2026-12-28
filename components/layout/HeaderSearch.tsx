@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { FiSearch, FiX } from "react-icons/fi";
+import { FiChevronRight, FiSearch, FiX } from "react-icons/fi";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import { useLeagueRostersQuery } from "@/lib/store/api/endpoints/rosterApi";
 import { useLeagueMembersQuery } from "@/lib/store/api/endpoints/leagueSettingsApi";
 import { setContractsViewTeamId } from "@/lib/store/features/uiSlice";
 import TeamLogo from "@/components/ui/TeamLogo";
+import PlayerDetailModal from "@/components/my-team/PlayerDetailModal";
 
 type SearchResult = {
-  kind: "player" | "user";
+  kind: "team" | "player" | "user";
   id: string;
   name: string;
   detail: string;
@@ -21,7 +23,8 @@ type SearchResult = {
 };
 
 /**
- * Searches the league the user is standing in: its rosters and its members.
+ * Searches the league the user is standing in: its teams, its rosters and its
+ * members.
  *
  * Both queries are skipped until something is typed, so opening the box
  * costs nothing. RTK Query caches them, so the keystrokes after the first
@@ -41,7 +44,26 @@ function useSearchResults(query: string) {
 
   return useMemo(() => {
     if (skip) {
-      return { players: [] as SearchResult[], users: [] as SearchResult[] };
+      return {
+        teams: [] as SearchResult[],
+        players: [] as SearchResult[],
+        users: [] as SearchResult[],
+      };
+    }
+
+    // V8 item 7: fantasy team names in this league are found too.
+    const teams: SearchResult[] = [];
+    for (const team of rosters?.teams ?? []) {
+      if (!team.name.toLowerCase().includes(q)) continue;
+      teams.push({
+        kind: "team",
+        id: String(team.id),
+        name: team.name,
+        detail: "Team",
+        teamId: team.id,
+        teamName: team.name,
+        teamLogo: team.logo ?? undefined,
+      });
     }
 
     const players: SearchResult[] = [];
@@ -50,7 +72,7 @@ function useSearchResults(query: string) {
         if (!player.name.toLowerCase().includes(q)) continue;
         players.push({
           kind: "player",
-          id: String(player.id),
+          id: String(player.playerId),
           name: player.name,
           detail: [player.position, player.nbaTeam]
             .filter(Boolean)
@@ -68,7 +90,7 @@ function useSearchResults(query: string) {
       if (!player.name.toLowerCase().includes(q)) continue;
       players.push({
         kind: "player",
-        id: String(player.id),
+        id: String(player.playerId),
         name: player.name,
         detail: [player.position, player.nbaTeam].filter(Boolean).join(" · "),
         teamId: null,
@@ -90,7 +112,11 @@ function useSearchResults(query: string) {
       });
     }
 
-    return { players: players.slice(0, 6), users: users.slice(0, 6) };
+    return {
+      teams: teams.slice(0, 6),
+      players: players.slice(0, 6),
+      users: users.slice(0, 6),
+    };
   }, [skip, q, rosters, members]);
 }
 
@@ -101,9 +127,10 @@ function ResultsList({
   query: string;
   onSelect: (result: SearchResult) => void;
 }) {
-  const { players, users } = useSearchResults(query);
+  const { teams, players, users } = useSearchResults(query);
   const hasQuery = query.trim().length > 0;
-  const hasResults = players.length > 0 || users.length > 0;
+  const hasResults =
+    teams.length > 0 || players.length > 0 || users.length > 0;
 
   if (!hasQuery) return null;
 
@@ -111,10 +138,40 @@ function ResultsList({
     <div className="max-h-80 overflow-y-auto py-1.5">
       {!hasResults ? (
         <p className="px-4 py-6 text-center text-sm text-brand-muted">
-          No players or users match &ldquo;{query}&rdquo;.
+          No teams, players or users match &ldquo;{query}&rdquo;.
         </p>
       ) : (
         <>
+          {teams.length > 0 ? (
+            <div className="mb-1">
+              <p className="px-4 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-brand-muted">
+                Teams
+              </p>
+              {teams.map((r) => (
+                <button
+                  key={`team-${r.id}`}
+                  type="button"
+                  onClick={() => onSelect(r)}
+                  className="flex w-full items-center gap-2.5 px-4 py-2 text-left transition hover:bg-brand-soft"
+                >
+                  <TeamLogo name={r.teamName} src={r.teamLogo} className="h-7 w-7" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-brand-dark">
+                      {r.name}
+                    </span>
+                    <span className="block truncate text-xs text-brand-muted">
+                      {r.detail}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center text-xs text-brand-muted">
+                    Contracts
+                    <FiChevronRight className="h-3.5 w-3.5" />
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+
           {players.length > 0 ? (
             <div className="mb-1">
               <p className="px-4 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-brand-muted">
@@ -135,6 +192,9 @@ function ResultsList({
                     <span className="block truncate text-xs text-brand-muted">
                       {r.detail} · {r.teamName}
                     </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-brand-muted">
+                    Player card
                   </span>
                 </button>
               ))}
@@ -172,19 +232,44 @@ function ResultsList({
   );
 }
 
+/**
+ * V8 item 7: a player opens his card over the page you are on (closing it
+ * leaves you there); a team or a user goes to that team's Contracts page.
+ */
 function useSelectResult() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const role = useAppSelector((state) => state.auth.role);
+  const leagueId = useAppSelector((state) => state.activeLeague.current?.id);
+  const [cardFor, setCardFor] = useState<number | null>(null);
 
-  return function selectResult(result: SearchResult) {
-    if (role === "commissioner" || role === "admin") {
+  const card =
+    cardFor !== null && typeof document !== "undefined"
+      ? createPortal(
+          <PlayerDetailModal
+            playerId={cardFor}
+            leagueId={leagueId}
+            onClose={() => setCardFor(null)}
+          />,
+          document.body,
+        )
+      : null;
+
+  function selectResult(result: SearchResult) {
+    if (result.kind === "player") {
+      setCardFor(Number(result.id));
+      return;
+    }
+    // A team always opens its Contracts page, for a commissioner too.
+    if (result.kind === "user" && (role === "commissioner" || role === "admin")) {
       router.push("/league-office/teams");
       return;
     }
     dispatch(setContractsViewTeamId(result.teamId));
     router.push("/my-team/contracts");
-  };
+  }
+
+  return [selectResult, card] as const;
 }
 
 /** Desktop: an always-visible inline search box in the header. */
@@ -192,7 +277,7 @@ export function HeaderSearchDesktop() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const selectResult = useSelectResult();
+  const [selectResult, card] = useSelectResult();
 
   useEffect(() => {
     if (!open) return;
@@ -214,7 +299,7 @@ export function HeaderSearchDesktop() {
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
-          placeholder="Search players or users..."
+          placeholder="Search teams, players or users..."
           className="w-48 rounded-lg border border-white/15 bg-white/10 py-1.5 pl-9 pr-3 text-sm text-white placeholder:text-white/50 outline-none transition focus:w-64 focus:border-white/30 focus:bg-white/15"
         />
       </div>
@@ -231,6 +316,7 @@ export function HeaderSearchDesktop() {
           />
         </div>
       ) : null}
+      {card}
     </div>
   );
 }
@@ -241,7 +327,7 @@ export function HeaderSearchMobile() {
   const [query, setQuery] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const selectResult = useSelectResult();
+  const [selectResult, card] = useSelectResult();
 
   useEffect(() => {
     if (open) {
@@ -287,7 +373,7 @@ export function HeaderSearchMobile() {
                 ref={inputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search players or users..."
+                placeholder="Search teams, players or users..."
                 className="min-w-0 flex-1 text-sm outline-none placeholder:text-brand-muted"
               />
               <button
@@ -311,6 +397,7 @@ export function HeaderSearchMobile() {
           </div>
         </div>
       ) : null}
+      {card}
     </>
   );
 }
