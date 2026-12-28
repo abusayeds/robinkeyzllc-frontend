@@ -177,8 +177,18 @@ export type BoardPlayer = {
   isRestricted: boolean;
   homeTeam: TeamLite | null;
   askingRange: { low: number; high: number };
-  wants: { years: number; playerOption: boolean };
-  breakdown: Breakdown;
+  /** V8 item 6: years by age; the 5th only from his own team with Bird rights. */
+  wants: {
+    min: number;
+    max: number;
+    playerOption: boolean;
+    fifthOnlyFrom: string | null;
+  };
+  /** V8 item 6: his contract with the viewer's team just ended. */
+  isOwn: boolean;
+  /** Only to his own team, in the own window and the moratorium. */
+  exactAsk: number | null;
+  birdYears: number | null;
   agreedWith: TeamLite | null;
   myOffer: OwnOffer | null;
 };

@@ -14,6 +14,8 @@ import {
   type TeamFinances,
 } from "@/lib/store/api/endpoints/dfaApi";
 import TeamLogo from "@/components/ui/TeamLogo";
+import PlayerDetailModal from "@/components/my-team/PlayerDetailModal";
+import { cityOf } from "@/components/trade-center/PickTerms";
 import { useAppSelector } from "@/lib/store/hooks";
 import AcceptedOffersTab from "./AcceptedOffersTab";
 import GroupsTab from "./GroupsTab";
@@ -23,7 +25,6 @@ import SignedPlayersTab from "./SignedPlayersTab";
 import {
   ErrorBanner,
   Notice,
-  StatusPill,
   btn,
   dateOnly,
   dateTime,
@@ -31,6 +32,7 @@ import {
   eventDate,
   input,
   money,
+  shortMoney,
 } from "./shared";
 
 const TABS = [
@@ -44,7 +46,8 @@ type Tab = (typeof TABS)[number];
 
 /**
  * Dynamic Free Agency. Every owner sees each player's asking range and
- * breakdown card, and only his own team's offers. Nobody — commissioner and
+ * Wants (V8 item 6: his own free agents' exact asks too), and only his own
+ * team's offers. Nobody — commissioner and
  * Super Admin included — sees anything else live (§15).
  */
 export default function DynamicFreeAgencyPage({
@@ -73,6 +76,7 @@ export default function DynamicFreeAgencyPage({
   const [search, setSearch] = useState("");
   const [position, setPosition] = useState("All");
   const [offerFor, setOfferFor] = useState<number | null>(null);
+  const [cardFor, setCardFor] = useState<number | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -235,8 +239,10 @@ export default function DynamicFreeAgencyPage({
           ) : (
             <Board
               players={players}
+              teamName={board?.teamFinances?.name ?? null}
               canOffer={canOffer}
               onOffer={(p) => setOfferFor(p.leaguePlayerId)}
+              onCard={(p) => setCardFor(p.player.id)}
             />
           )}
           {!myTeamId ? (
@@ -275,6 +281,12 @@ export default function DynamicFreeAgencyPage({
       {tab === "Signed Players" ? (
         <SignedPlayersTab leagueId={leagueId} />
       ) : null}
+
+      <PlayerDetailModal
+        playerId={cardFor}
+        leagueId={leagueId}
+        onClose={() => setCardFor(null)}
+      />
 
       {myTeamId ? (
         <OfferScreen
@@ -391,207 +403,202 @@ function KeyDates({ status }: { status: DfaStatus }) {
   );
 }
 
-function Board({
-  players,
-  canOffer,
-  onOffer,
-}: {
-  players: BoardPlayer[];
-  canOffer: boolean;
-  onOffer: (p: BoardPlayer) => void;
-}) {
-  const [open, setOpen] = useState<number | null>(null);
+/** V8 item 6: "4–5 years" over "5 only from Boston" or "Player option". */
+function WantsCell({ p }: { p: BoardPlayer }) {
+  const w = p.wants;
+  const years = w.min === w.max ? w.min : `${w.min}–${w.max}`;
+  const note = [
+    w.fifthOnlyFrom ? `5 only from ${w.fifthOnlyFrom}` : null,
+    w.playerOption ? "Player option" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <div className="overflow-x-auto rounded-xl border border-brand-border bg-white shadow-card">
-      <table className="w-full text-sm">
-        <thead className="bg-brand-soft text-xs text-brand-muted">
-          <tr>
-            <th className="px-3 py-2 text-left">Rank</th>
-            <th className="sticky left-0 z-10 bg-brand-soft px-3 py-2 text-left">
-              Player
-            </th>
-            <th className="px-3 py-2 text-left">Age</th>
-            <th className="px-3 py-2 text-left">Asking range</th>
-            <th className="px-3 py-2 text-left">Wants</th>
-            <th className="px-3 py-2 text-left">Your offer</th>
-            <th className="px-3 py-2" />
-          </tr>
-        </thead>
-        <tbody>
-          {players.map((p) => (
-            <BoardRow
-              key={p.profileId}
-              p={p}
-              open={open === p.profileId}
-              onToggle={() =>
-                setOpen(open === p.profileId ? null : p.profileId)
-              }
-              canOffer={canOffer}
-              onOffer={() => onOffer(p)}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <td className="whitespace-nowrap px-3 py-2">
+      <p className="text-brand-dark">
+        {years} year{w.max === 1 ? "" : "s"}
+      </p>
+      {note ? <p className="text-xs text-brand-muted">{note}</p> : null}
+    </td>
   );
 }
 
-function BoardRow({
+/** Name (a link to the player card) over position · UFA · team. */
+function PlayerCell({
   p,
-  open,
-  onToggle,
-  canOffer,
-  onOffer,
+  onCard,
 }: {
   p: BoardPlayer;
-  open: boolean;
-  onToggle: () => void;
-  canOffer: boolean;
-  onOffer: () => void;
+  onCard: (p: BoardPlayer) => void;
 }) {
-  const pct = (n: number) => `${n > 0 ? "+" : ""}${n}%`;
+  return (
+    // V6: pinned so the name stays in view when the table scrolls sideways on a phone.
+    <td className="sticky left-0 z-10 bg-white px-3 py-2 shadow-[1px_0_0_0_var(--tw-shadow-color)] shadow-brand-border">
+      <button
+        type="button"
+        className="text-left font-medium text-brand-dark underline decoration-brand-muted underline-offset-4 hover:decoration-brand-dark"
+        onClick={() => onCard(p)}
+      >
+        {p.player.name}
+      </button>
+      <p className="flex flex-wrap items-center gap-x-1 text-xs text-brand-muted">
+        <span>
+          {p.player.position ? `${p.player.position} · ` : ""}
+          {p.isRestricted ? "RFA" : "UFA"}
+          {p.homeTeam
+            ? ` · ${p.isOwn ? cityOf(p.homeTeam.name) : p.homeTeam.abbr}`
+            : ""}
+        </span>
+        {p.isOwn && p.birdYears !== null ? (
+          <>
+            <span>·</span>
+            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+              Bird rights · {p.birdYears} yr{p.birdYears === 1 ? "" : "s"}
+            </span>
+          </>
+        ) : null}
+        {p.isOwn && p.exactAsk === null ? (
+          <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand-dark">
+            Your free agent
+          </span>
+        ) : null}
+      </p>
+    </td>
+  );
+}
+
+const th = "px-3 py-2 text-left text-xs font-medium text-brand-muted";
+
+/** A section's label and its column heads, inside the one shared table. */
+function SectionHead({
+  label,
+  price,
+}: {
+  label: string | null;
+  price: string;
+}) {
   return (
     <>
-      <tr className="border-t border-brand-border">
-        {/* Read-only: the Super Admin's imported rank. */}
-        <td className="px-3 py-2 text-brand-muted">{p.rank ?? "—"}</td>
-        {/* V6: pinned so the name stays in view when the table scrolls sideways on a phone. */}
-        <td className="sticky left-0 z-10 bg-white px-3 py-2 shadow-[1px_0_0_0_var(--tw-shadow-color)] shadow-brand-border">
-          <button
-            type="button"
-            className="text-left font-medium text-brand-dark hover:underline"
-            onClick={onToggle}
+      {label ? (
+        <tr>
+          <td
+            colSpan={6}
+            className="px-3 pb-1 pt-4 text-xs font-medium uppercase tracking-wide text-brand-muted"
           >
-            {p.player.name}
-          </button>
-          <p className="text-xs text-brand-muted">
-            {p.player.position ?? ""}
-            {p.isRestricted ? " · RFA" : " · UFA"}
-            {p.homeTeam ? ` · ${p.homeTeam.abbr}` : ""}
-            {p.minimumTrack ? " · minimum" : ""}
-          </p>
-        </td>
-        <td className="px-3 py-2">{p.age}</td>
-        <td className="whitespace-nowrap px-3 py-2">
-          {p.minimumTrack ? (
-            <>Minimum {money(p.askingRange.low)}</>
-          ) : (
-            <>
-              {money(p.askingRange.low)} – {money(p.askingRange.high)}
-            </>
-          )}
-        </td>
-        <td className="whitespace-nowrap px-3 py-2 text-xs">
-          {p.minimumTrack ? (
-            "1–2 yrs"
-          ) : (
-            <>
-              {p.wants.years} yr{p.wants.years === 1 ? "" : "s"}
-              {p.wants.playerOption ? ", player option" : ""}
-            </>
-          )}
-        </td>
-        <td className="px-3 py-2">
-          {p.status === "agreed" ? (
-            <span className="text-xs text-emerald-700">
-              Agreed with {p.agreedWith?.name ?? "a team"}
-            </span>
-          ) : p.myOffer ? (
-            <div className="space-y-0.5">
-              <StatusPill status={p.myOffer.status} />
-              {p.myOffer.nearingDecision ? (
-                <p className="text-[11px] text-amber-700">
-                  Nearing a decision · {dateTime(p.myOffer.decisionAt)}
-                </p>
-              ) : null}
-            </div>
-          ) : (
-            <span className="text-xs text-brand-muted">—</span>
-          )}
-        </td>
-        <td className="px-3 py-2 text-right">
-          {p.status === "onMarket" && canOffer ? (
-            <button type="button" className={btn.small} onClick={onOffer}>
-              {p.myOffer &&
-              ["sent", "countered", "final"].includes(p.myOffer.status)
-                ? "Revise"
-                : "Make offer"}
-            </button>
-          ) : null}
-        </td>
-      </tr>
-      {open ? (
-        <tr className="border-t border-brand-border bg-brand-soft/50">
-          <td colSpan={7} className="px-3 py-3">
-            {p.minimumTrack ? (
-              <p className="text-xs text-brand-dark">
-                Minimum track: his minimum, {money(p.askingRange.low)}, on a 1–2
-                year deal.
-              </p>
-            ) : (
-              <div className="grid max-w-md gap-1 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-brand-muted">
-                    Market value
-                    {p.breakdown.basis ? ` (${p.breakdown.basis})` : ""}
-                  </span>
-                  <span className="font-medium">
-                    {money(p.breakdown.marketValue)}
-                  </span>
-                </div>
-                {p.breakdown.askUsesPreviousSeason ? (
-                  <p className="text-amber-700">Ask based on previous season</p>
-                ) : null}
-                {/* V6: age sets only the years he wants, so it no longer moves the price. */}
-                {p.breakdown.agePct ? (
-                  <div className="flex justify-between">
-                    <span className="text-brand-muted">Age {p.age}</span>
-                    <span className="font-medium">
-                      {pct(p.breakdown.agePct)}
-                    </span>
-                  </div>
-                ) : null}
-                {p.breakdown.temperaturePct ? (
-                  <div className="flex justify-between">
-                    <span className="text-brand-muted">
-                      {p.breakdown.temperaturePct > 0 ? "Hot" : "Cold"} market
-                    </span>
-                    <span className="font-medium">
-                      {pct(p.breakdown.temperaturePct)}
-                    </span>
-                  </div>
-                ) : null}
-                {p.breakdown.interestBumpPct ? (
-                  <div className="flex justify-between">
-                    <span className="text-brand-muted">Interest</span>
-                    <span className="font-medium">
-                      {pct(p.breakdown.interestBumpPct)}
-                    </span>
-                  </div>
-                ) : null}
-                {p.breakdown.dropsApplied ? (
-                  <div className="flex justify-between">
-                    <span className="text-brand-muted">Daily price drops</span>
-                    <span className="font-medium">
-                      {p.breakdown.dropsApplied}
-                    </span>
-                  </div>
-                ) : null}
-                <div className="flex justify-between border-t border-brand-border pt-1">
-                  <span className="text-brand-muted">Asking range</span>
-                  <span className="font-semibold">
-                    {money(p.askingRange.low)} – {money(p.askingRange.high)}
-                  </span>
-                </div>
-                <p className="text-brand-muted">
-                  Wants: {p.wants.years} year{p.wants.years === 1 ? "" : "s"}
-                  {p.wants.playerOption ? ", player option" : ""}
-                </p>
-              </div>
-            )}
+            {label}
           </td>
         </tr>
       ) : null}
+      <tr className="border-b border-brand-border">
+        <th className={th}>Rank</th>
+        <th className={`sticky left-0 z-10 bg-white ${th}`}>Player</th>
+        <th className={th}>Age</th>
+        <th className={th}>{price}</th>
+        <th className={th}>Wants</th>
+        <th className="px-3 py-2" />
+      </tr>
     </>
+  );
+}
+
+/**
+ * V8 item 6 (PDF pages 18–19): during the own window and the moratorium the
+ * team's own free agents come first with their exact ask; everyone else
+ * below with the asking range. One table, so the columns line up. No row
+ * opens anything: the name opens the player card.
+ */
+function Board({
+  players,
+  teamName,
+  canOffer,
+  onOffer,
+  onCard,
+}: {
+  players: BoardPlayer[];
+  teamName: string | null;
+  canOffer: boolean;
+  onOffer: (p: BoardPlayer) => void;
+  onCard: (p: BoardPlayer) => void;
+}) {
+  const own = players.filter((p) => p.exactAsk !== null);
+  const all = players.filter((p) => p.exactAsk === null);
+  const action = (p: BoardPlayer, label: string, tone: string) =>
+    p.status === "agreed" ? (
+      <span className="text-xs text-emerald-700">
+        Agreed with {p.agreedWith?.name ?? "a team"}
+      </span>
+    ) : canOffer ? (
+      <button type="button" className={tone} onClick={() => onOffer(p)}>
+        {p.myOffer && ["sent", "countered", "final"].includes(p.myOffer.status)
+          ? "Revise"
+          : label}
+      </button>
+    ) : null;
+  return (
+    <div className="overflow-x-auto rounded-xl border border-brand-border bg-white shadow-card">
+      <table className="w-full text-sm">
+        {own.length ? (
+          <tbody>
+            <SectionHead
+              label={`Your free agents · only ${teamName ? cityOf(teamName) : "your team"} sees these asks`}
+              price="His ask"
+            />
+            {own.map((p) => (
+              <tr key={p.profileId} className="border-t border-brand-border">
+                <td className="px-3 py-2 text-brand-muted">{p.rank ?? "—"}</td>
+                <PlayerCell p={p} onCard={onCard} />
+                <td className="px-3 py-2">{p.age}</td>
+                <td className="whitespace-nowrap px-3 py-2">
+                  <p className="text-brand-dark">
+                    {money(p.exactAsk)} per year
+                  </p>
+                  <p className="text-xs text-brand-muted">
+                    Pay this now and he signs
+                  </p>
+                </td>
+                <WantsCell p={p} />
+                <td className="px-3 py-2 text-right">
+                  {action(
+                    p,
+                    "Re-sign",
+                    "rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100",
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        ) : null}
+        {all.length ? (
+          <tbody>
+            <SectionHead
+              label={own.length ? "All free agents" : null}
+              price="Asking range"
+            />
+            {all.map((p) => (
+              <tr key={p.profileId} className="border-t border-brand-border">
+                {/* Read-only: the Super Admin's imported rank. */}
+                <td className="px-3 py-2 text-brand-muted">{p.rank ?? "—"}</td>
+                <PlayerCell p={p} onCard={onCard} />
+                <td className="px-3 py-2">{p.age}</td>
+                <td className="whitespace-nowrap px-3 py-2">
+                  {p.minimumTrack ? (
+                    <>Minimum {money(p.askingRange.low)}</>
+                  ) : (
+                    <>
+                      {shortMoney(p.askingRange.low)} –{" "}
+                      {shortMoney(p.askingRange.high)}
+                    </>
+                  )}
+                </td>
+                <WantsCell p={p} />
+                <td className="px-3 py-2 text-right">
+                  {action(p, "Make offer", btn.small)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        ) : null}
+      </table>
+    </div>
   );
 }

@@ -335,7 +335,8 @@ export default function OfferScreen({
   // move it to the new middle once.
   const optKey = `${years}|${playerOption}|${teamOption}|${contractType}`;
   useEffect(() => {
-    if (!checked || !checkedArgs || edited || minimumDeal || own) return;
+    // V8 item 6: his exact ask (own window, or his own team in the moratorium) stays.
+    if (!checked || !checkedArgs || edited || minimumDeal || own || screen?.player.ask != null) return;
     const o = checkedArgs.offer;
     const k = `${o.salaries.length}|${!!o.playerOption}|${!!o.teamOption}|${o.contractType}`;
     if (k !== optKey || middledFor.current === k || !checked.rangeAtLength) return;
