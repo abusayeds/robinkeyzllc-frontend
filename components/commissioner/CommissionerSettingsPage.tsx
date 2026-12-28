@@ -85,6 +85,11 @@ const TRADING_RULES: {
     hint: "Allow teams to trade future draft picks in transactions",
   },
   {
+    key: "blockBottomLotteryProtections",
+    label: "Block protections at the bottom of the lottery",
+    hint: "Protections that cover only the last quarter of the lottery aren't offered on traded picks. Only applies when the lottery has 8 or more teams.",
+  },
+  {
     key: "commissionerTradeApproval",
     label: "Commissioner Trade Approval",
     hint: "On — Commissioner must approve trades before they are processed. Off — Trades process automatically once all teams accept.",
@@ -149,7 +154,12 @@ function Row({
   );
 }
 
-function toDraft(settings: LeagueSettings, name: string, logo: string | null, isPublic: boolean): Draft {
+function toDraft(
+  settings: LeagueSettings,
+  name: string,
+  logo: string | null,
+  isPublic: boolean,
+): Draft {
   return {
     name,
     logo,
@@ -305,7 +315,9 @@ function CoCommissioners({
                     setShowSuggestions(true);
                   }}
                   onFocus={() => setShowSuggestions(true)}
-                  onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+                  onBlur={() =>
+                    setTimeout(() => setShowSuggestions(false), 150)
+                  }
                   placeholder="Search by name or email"
                   className="flex-1 rounded-lg border border-brand-border bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-cta/30"
                 />
@@ -467,9 +479,7 @@ export default function CommissionerSettingsPage() {
     setForm((f) => (f ? { ...f, [key]: value } : f));
 
   const setTrading = (key: TradingToggle, value: boolean) =>
-    setForm((f) =>
-      f ? { ...f, trading: { ...f.trading, [key]: value } } : f,
-    );
+    setForm((f) => (f ? { ...f, trading: { ...f.trading, [key]: value } } : f));
 
   async function pickLogo(file: File | undefined) {
     setError(null);
@@ -542,6 +552,13 @@ export default function CommissionerSettingsPage() {
     ) {
       settingsPatch.pickTradingWindowDrafts =
         form.trading.pickTradingWindowDrafts;
+    }
+    // V8 item 5 — the lottery size and the heaviest protection allowed.
+    if (form.trading.lotteryTeams !== saved.trading.lotteryTeams) {
+      settingsPatch.lotteryTeams = form.trading.lotteryTeams;
+    }
+    if (form.trading.maxPickProtection !== saved.trading.maxPickProtection) {
+      settingsPatch.maxPickProtection = form.trading.maxPickProtection;
     }
     if (form.capGrowthPct !== saved.capGrowthPct) {
       settingsPatch.capGrowthPct = form.capGrowthPct;
@@ -833,6 +850,75 @@ export default function CommissionerSettingsPage() {
           }
         />
         <Row
+          label="Lottery Teams"
+          hint="How many teams the rookie draft lottery has. The Lottery protected level equals it; with no lottery it isn't offered."
+          control={
+            <select
+              value={form.trading.lotteryTeams ?? ""}
+              disabled={!canEdit || !form.trading.allowDraftPickTrading}
+              onChange={(e) =>
+                setForm((f) =>
+                  f
+                    ? {
+                        ...f,
+                        trading: {
+                          ...f.trading,
+                          lotteryTeams:
+                            e.target.value === ""
+                              ? null
+                              : Number(e.target.value),
+                        },
+                      }
+                    : f,
+                )
+              }
+              className="rounded-lg border border-brand-border px-3 py-1.5 text-sm text-brand-dark outline-none focus:border-brand-cta disabled:bg-brand-soft disabled:text-brand-muted"
+            >
+              <option value="">By league size</option>
+              <option value="0">No lottery (order by standings)</option>
+              {Array.from({ length: 29 }, (_, i) => i + 2).map((n) => (
+                <option key={n} value={n}>
+                  {n} teams
+                </option>
+              ))}
+            </select>
+          }
+        />
+        <Row
+          label="Max Protection"
+          hint="The heaviest protection a traded pick may carry. By default half the league (top-15 in 30 teams, top-6 in 12, top-3 in 6)."
+          control={
+            <select
+              value={form.trading.maxPickProtection ?? ""}
+              disabled={!canEdit || !form.trading.allowDraftPickTrading}
+              onChange={(e) =>
+                setForm((f) =>
+                  f
+                    ? {
+                        ...f,
+                        trading: {
+                          ...f.trading,
+                          maxPickProtection:
+                            e.target.value === ""
+                              ? null
+                              : Number(e.target.value),
+                        },
+                      }
+                    : f,
+                )
+              }
+              className="rounded-lg border border-brand-border px-3 py-1.5 text-sm text-brand-dark outline-none focus:border-brand-cta disabled:bg-brand-soft disabled:text-brand-muted"
+            >
+              <option value="">Half the league</option>
+              {Array.from({ length: 29 }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  Top-{n}
+                </option>
+              ))}
+            </select>
+          }
+        />
+        <Row
           label="Cap Growth Projection"
           hint="How much the cap is assumed to rise each league year nobody has entered figures for. Contracts and the Payroll Simulator draw future seasons against it; a year with real figures entered always wins."
           control={
@@ -843,9 +929,7 @@ export default function CommissionerSettingsPage() {
                 value={form.capGrowthPct}
                 disabled={!canEdit}
                 parser={(raw) => {
-                  const parsed = Number.parseFloat(
-                    raw.replace(/[^0-9.]/g, ""),
-                  );
+                  const parsed = Number.parseFloat(raw.replace(/[^0-9.]/g, ""));
                   return Number.isFinite(parsed) ? parsed : 0;
                 }}
                 onChange={(value) =>
@@ -875,7 +959,13 @@ export default function CommissionerSettingsPage() {
                   type="button"
                   disabled={!canEdit}
                   onClick={() => set("freeAgencyStyle", style)}
-                  title={styleSwitch && !styleSwitch.canSwitch && style !== saved.freeAgencyStyle ? "Can’t switch now" : undefined}
+                  title={
+                    styleSwitch &&
+                    !styleSwitch.canSwitch &&
+                    style !== saved.freeAgencyStyle
+                      ? "Can’t switch now"
+                      : undefined
+                  }
                   className={`rounded-md px-3 py-1.5 text-xs font-medium transition disabled:opacity-60 ${
                     form.freeAgencyStyle === style
                       ? "bg-brand-dark text-white"
@@ -893,14 +983,31 @@ export default function CommissionerSettingsPage() {
             {styleSwitch.locked ? (
               <p className="text-amber-700">
                 Locked from the moratorium until{" "}
-                {new Date(styleSwitch.lockUntil).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" })}.
+                {new Date(styleSwitch.lockUntil).toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                  timeZone: "America/New_York",
+                })}
+                .
               </p>
             ) : (
               <p className="text-brand-muted">
                 Can be switched until the moratorium opens on{" "}
-                {new Date(styleSwitch.lockFrom).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" })}
+                {new Date(styleSwitch.lockFrom).toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                  timeZone: "America/New_York",
+                })}
                 ; then it’s locked until{" "}
-                {new Date(styleSwitch.lockUntil).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" })}.
+                {new Date(styleSwitch.lockUntil).toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                  timeZone: "America/New_York",
+                })}
+                .
               </p>
             )}
             {styleSwitch.pending.length ? (
@@ -924,7 +1031,9 @@ export default function CommissionerSettingsPage() {
                 <select
                   disabled={!canEdit}
                   value={form.moratoriumHours}
-                  onChange={(e) => set("moratoriumHours", Number(e.target.value) as 48 | 72)}
+                  onChange={(e) =>
+                    set("moratoriumHours", Number(e.target.value) as 48 | 72)
+                  }
                   className="rounded-lg border border-brand-border px-3 py-1.5 text-sm text-brand-dark outline-none focus:border-brand-cta"
                 >
                   <option value={72}>72 hours</option>
@@ -939,10 +1048,17 @@ export default function CommissionerSettingsPage() {
                 <select
                   disabled={!canEdit}
                   value={form.faCloses}
-                  onChange={(e) => set("faCloses", e.target.value as "playoffsStart" | "tradeDeadline")}
+                  onChange={(e) =>
+                    set(
+                      "faCloses",
+                      e.target.value as "playoffsStart" | "tradeDeadline",
+                    )
+                  }
                   className="rounded-lg border border-brand-border px-3 py-1.5 text-sm text-brand-dark outline-none focus:border-brand-cta"
                 >
-                  <option value="playoffsStart">When the fantasy playoffs start</option>
+                  <option value="playoffsStart">
+                    When the fantasy playoffs start
+                  </option>
                   <option value="tradeDeadline">At the trade deadline</option>
                 </select>
               }
@@ -958,14 +1074,18 @@ export default function CommissionerSettingsPage() {
                 <select
                   disabled={!canEdit}
                   value={form.seasonBlendPreset}
-                  onChange={(e) => set("seasonBlendPreset", e.target.value as BlendPreset)}
+                  onChange={(e) =>
+                    set("seasonBlendPreset", e.target.value as BlendPreset)
+                  }
                   className="rounded-lg border border-brand-border px-3 py-1.5 text-sm text-brand-dark outline-none focus:border-brand-cta"
                 >
-                  {(settings?.seasonBlendPresetOptions ?? ["nbaStyle"]).map((preset) => (
-                    <option key={preset} value={preset}>
-                      {BLEND_PRESET_LABEL[preset]}
-                    </option>
-                  ))}
+                  {(settings?.seasonBlendPresetOptions ?? ["nbaStyle"]).map(
+                    (preset) => (
+                      <option key={preset} value={preset}>
+                        {BLEND_PRESET_LABEL[preset]}
+                      </option>
+                    ),
+                  )}
                 </select>
               }
             />

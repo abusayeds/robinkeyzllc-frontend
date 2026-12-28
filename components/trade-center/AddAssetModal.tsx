@@ -17,6 +17,7 @@ import type { PickedAsset, TeamCard } from "./TeamPanel";
 import { assetKey } from "./TeamPanel";
 import { money } from "@/lib/money";
 import FrozenTag from "@/components/ui/FrozenTag";
+import { cityOf, pickOption, type PickContext } from "./PickTerms";
 
 const TABS = [
   { id: "players", label: "Players", icon: LuUsers },
@@ -178,6 +179,43 @@ export default function AddAssetModal({
         picks: [...rows].sort((a, b) => a.seasonStartYear - b.seasonStartYear),
       }));
   }, [picks]);
+
+  // V8 item 5 — Better or worse of: this team's picks that can go in a
+  // group, by draft and round, where there are at least two.
+  const [pickMode, setPickMode] = useState<"single" | "choice">("single");
+  const choiceCtx: PickContext = useMemo(
+    () => ({
+      levels: inventory?.protectionLevels ?? null,
+      picks: allPicks,
+      city: (teamId: number) =>
+        cityOf(
+          inventory?.teams.find((one) => one.id === teamId)?.name ?? "Team",
+        ),
+      lastTradeableYear: 0,
+    }),
+    [inventory, allPicks],
+  );
+  const choiceGroups = useMemo(() => {
+    const groups = new Map<
+      string,
+      { year: number; round: number; picks: typeof allPicks }
+    >();
+    for (const pick of allPicks) {
+      if (!pick.isTradeable && pick.untradeableReason !== "backToBack")
+        continue;
+      const key = `${pick.seasonStartYear}-${pick.round}`;
+      const group = groups.get(key) ?? {
+        year: pick.seasonStartYear,
+        round: pick.round,
+        picks: [],
+      };
+      group.picks.push(pick);
+      groups.set(key, group);
+    }
+    return [...groups.values()]
+      .filter((group) => group.picks.length >= 2)
+      .sort((a, b) => a.round - b.round || a.year - b.year);
+  }, [allPicks]);
 
   const tpes = useMemo(() => {
     if (!needle) return exceptions;
@@ -381,6 +419,99 @@ export default function AddAssetModal({
           ) : null}
 
           {tab === "picks" ? (
+            <div className="grid grid-cols-2 gap-1.5 border-b border-brand-border px-5 py-2.5">
+              {(
+                [
+                  { id: "single", label: "Picks" },
+                  { id: "choice", label: "Better or worse of" },
+                ] as const
+              ).map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => setPickMode(mode.id)}
+                  className={`rounded-lg border px-2 py-1.5 text-xs font-semibold transition ${
+                    pickMode === mode.id
+                      ? "border-brand-cta bg-brand-cta/10 text-brand-cta-dark"
+                      : "border-brand-border text-brand-dark hover:bg-brand-soft"
+                  }`}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {/* V8 item 5 — the better or worse of 2-3 picks in one draft and
+              round, all owned by this team. */}
+          {tab === "picks" && pickMode === "choice" ? (
+            choiceGroups.length === 0 ? (
+              <p className="px-5 py-8 text-center text-sm text-brand-muted">
+                Better or worse of needs 2 or more picks in the same draft and
+                round.
+              </p>
+            ) : (
+              <ul className="divide-y divide-brand-border">
+                {choiceGroups.map((group) => {
+                  const active = picked.some(
+                    (other) =>
+                      other.kind === "pickChoice" &&
+                      other.fromTeamId === team.id &&
+                      other.pickYear === group.year &&
+                      other.round === group.round,
+                  );
+                  return (
+                    <li
+                      key={`${group.year}-${group.round}`}
+                      className="flex items-center justify-between gap-3 px-5 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-brand-dark">
+                          {group.year} {group.picks[0].roundLabel}
+                        </p>
+                        <p className="truncate text-xs text-brand-muted">
+                          {group.picks
+                            .map((pick) => pickOption(pick, choiceCtx))
+                            .join(" · ")}
+                        </p>
+                      </div>
+                      <AddButton
+                        active={active}
+                        onClick={() =>
+                          active
+                            ? picked
+                                .filter(
+                                  (other) =>
+                                    other.kind === "pickChoice" &&
+                                    other.fromTeamId === team.id &&
+                                    other.pickYear === group.year &&
+                                    other.round === group.round,
+                                )
+                                .forEach(onToggle)
+                            : add({
+                                kind: "pickChoice",
+                                fromTeamId: team.id,
+                                toTeamId: defaultTo,
+                                choiceId: Date.now(),
+                                choiceMode: "worse",
+                                choicePickIds: group.picks
+                                  .slice(0, 2)
+                                  .map((pick) => pick.id),
+                                pickYear: group.year,
+                                round: group.round,
+                                label: `${group.year} ${group.picks[0].roundLabel} picks`,
+                                salary: 0,
+                              })
+                        }
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            )
+          ) : null}
+
+          {tab === "picks" && pickMode === "single" ? (
             picks.length === 0 ? (
               <p className="px-5 py-8 text-center text-sm text-brand-muted">
                 No draft picks available.

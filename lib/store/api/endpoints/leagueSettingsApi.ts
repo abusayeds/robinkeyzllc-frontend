@@ -41,6 +41,14 @@ export type TradingRules = {
   /** Rule 12.1 — how many drafts ahead a pick may be traded. */
   pickTradingWindowDrafts: number;
   commissionerTradeApproval: boolean;
+  /**
+   * V8 item 5 — the protection levels a traded pick may carry. Lottery
+   * teams: null = by league size, 0 = draft order by standings, no lottery.
+   * Max protection: null = half the league.
+   */
+  lotteryTeams: number | null;
+  blockBottomLotteryProtections: boolean;
+  maxPickProtection: number | null;
 };
 
 export type PositionSlots = {

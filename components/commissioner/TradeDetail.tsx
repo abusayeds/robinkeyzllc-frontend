@@ -8,6 +8,9 @@ import {
   type Trade,
 } from "@/lib/store/api/endpoints/tradeApi";
 import { money } from "@/lib/money";
+import PickReview, {
+  pickAssetName,
+} from "@/components/trade-center/PickReview";
 
 /**
  * The full trade, for a commissioner deciding on it.
@@ -114,7 +117,8 @@ export default function TradeDetail({
                   <span className="font-medium">
                     {asset.player
                       ? asset.player.name
-                      : (asset.pick?.label ??
+                      : (pickAssetName(asset) ??
+                        asset.pick?.label ??
                         asset.exception?.label ??
                         "Exception")}
                   </span>
@@ -125,7 +129,7 @@ export default function TradeDetail({
                   ) : null}
                   {/* Rule 12.10 — a pick's terms travel with it, so the team
                       it was born to and its protection are named here. */}
-                  {asset.pick ? (
+                  {asset.pick && !asset.swapWithPickId ? (
                     <span className="text-[11px] text-brand-muted">
                       via {asset.pick.originalTeam.abbr}
                       {asset.pick.protectedTopN !== null
@@ -137,13 +141,17 @@ export default function TradeDetail({
                 <span className="text-brand-muted">
                   {asset.kind === "tradeException"
                     ? money(asset.exception?.remaining ?? 0)
-                    : asset.kind === "draftPick"
+                    : asset.kind === "draftPick" || asset.kind === "pickChoice"
                       ? "pick"
                       : money(asset.salary)}
                 </span>
               </li>
             ))}
           </ul>
+        </div>
+
+        <div className="px-5 pb-4 empty:hidden">
+          <PickReview assets={trade.assets} sides={trade.teams} />
         </div>
 
         <div className="border-t border-brand-border px-5 py-4">

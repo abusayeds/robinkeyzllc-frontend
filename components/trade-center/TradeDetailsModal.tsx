@@ -16,6 +16,7 @@ import TradeValidation from "./TradeValidation";
 import { useModalShell } from "@/lib/useModalShell";
 import { money } from "@/lib/money";
 import TpePreview from "./TpePreview";
+import PickReview, { pickAssetName } from "./PickReview";
 
 const signed = (value: number) =>
   `${value >= 0 ? "+" : "-"}${money(Math.abs(value))}`;
@@ -28,7 +29,11 @@ const dated = (iso: string) =>
   });
 
 const nameOf = (asset: TradeAsset) =>
-  asset.player?.name ?? asset.pick?.label ?? asset.exception?.label ?? "Asset";
+  asset.player?.name ??
+  pickAssetName(asset) ??
+  asset.pick?.label ??
+  asset.exception?.label ??
+  "Asset";
 
 /** What goes under an asset's name: the position, the pick's terms, or the room. */
 const detailOf = (asset: TradeAsset, receiving = false) => {
@@ -42,6 +47,7 @@ const detailOf = (asset: TradeAsset, receiving = false) => {
     ]
       .filter(Boolean)
       .join(" · ");
+  if (asset.kind === "pickChoice" || asset.swapWithPickId) return "";
   if (asset.pick) {
     const terms = asset.pick.protection?.label;
     const via =
@@ -435,6 +441,8 @@ export default function TradeDetailsModal({
               ))}
             </div>
 
+            <PickReview assets={trade.assets} sides={sides} />
+
             {evaluation ? (
               <div>
                 <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.08em] text-brand-muted">
@@ -442,7 +450,9 @@ export default function TradeDetailsModal({
                 </p>
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
                   {evaluation.teams.map((team) => {
-                    const side = sides.find((row) => row.teamId === team.teamId);
+                    const side = sides.find(
+                      (row) => row.teamId === team.teamId,
+                    );
                     return (
                       <CapImpactCard
                         key={team.teamId}
@@ -477,11 +487,16 @@ export default function TradeDetailsModal({
 
             {trade.signAndTrade ? (
               <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
-                <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.08em]">Sign-and-trade</p>
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.08em]">
+                  Sign-and-trade
+                </p>
                 <p>
-                  {trade.signAndTrade.playerName} signs a new contract with his team and is traded:{" "}
+                  {trade.signAndTrade.playerName} signs a new contract with his
+                  team and is traded:{" "}
                   {trade.signAndTrade.salaries
-                    .map((s, i) => `Year ${i + 1} $${s.toLocaleString("en-US")}`)
+                    .map(
+                      (s, i) => `Year ${i + 1} $${s.toLocaleString("en-US")}`,
+                    )
                     .join(" · ")}
                   {trade.signAndTrade.playerOption ? " · player option" : ""}
                   {trade.signAndTrade.teamOption ? " · team option" : ""}

@@ -4,7 +4,28 @@ import type { ApiResponse } from "../types";
 export type DraftKind = "startup" | "rookie";
 export type DraftFormat = "snake" | "linear";
 export type DraftStatus = "scheduled" | "inProgress" | "complete";
-export type PickProtectionOutcome = "rollover" | "convert" | "end";
+export type PickProtectionOutcome =
+  "rollover" | "convert" | "end" | "changesEachYear";
+
+/** V8 item 5 — "protection changes each year": the later years. */
+export type ProtectionSteps = {
+  steps: { year: number; topN: number }[];
+  then: "convert" | "unprotected" | "gone";
+};
+
+/** V8 item 5 — one 2nd round pick a conversion turns into. */
+export type SecondRound = { year: number; pickId: number; topN: number | null };
+
+/** V8 item 5 — the levels the protection dropdowns offer in this league. */
+export type ProtectionLevels = {
+  teams: number;
+  lottery: number;
+  max: number;
+  blocked: { from: number; to: number } | null;
+  blockedNote: string | null;
+  levels: { topN: number; label: string }[];
+  secondRound: { topN: number; label: string }[];
+};
 
 export type TeamRef = {
   id: number;
@@ -20,7 +41,8 @@ export type UntradeableReason =
   | "frozen"
   | "outsideWindow"
   | "backToBack"
-  | "owedUnderProtection";
+  | "owedUnderProtection"
+  | "inBetterOrWorse";
 
 export const UNTRADEABLE_LABEL: Record<UntradeableReason, string> = {
   used: "Used",
@@ -29,6 +51,7 @@ export const UNTRADEABLE_LABEL: Record<UntradeableReason, string> = {
   outsideWindow: "Outside window",
   backToBack: "Back-to-back",
   owedUnderProtection: "Owed",
+  inBetterOrWorse: "Better/worse",
 };
 
 export type PickHistoryEntry = {
@@ -72,6 +95,17 @@ export type DraftPick = {
   } | null;
   convertsToPickId: number | null;
   owedToTeam: Pick<TeamRef, "id" | "name" | "abbr"> | null;
+  /** V8 item 5 — later years' protection, the 2nds, and who keeps it. */
+  protectionSteps?: ProtectionSteps | null;
+  secondRounds?: SecondRound[] | null;
+  keptByTeamId?: number | null;
+  /** V8 item 5 — a swap this pick is part of, still waiting on its draft. */
+  swap?: {
+    id: number;
+    holdsRight: boolean;
+    otherPickId: number;
+    protectionTopN: number | null;
+  } | null;
 
   isFrozen: boolean;
   frozenInSeason: number | null;
@@ -112,6 +146,8 @@ export type DraftPickInventory = {
   /** Rule 12.1 — how many drafts ahead picks may be traded. */
   windowDrafts: number;
   allowDraftPickTrading: boolean;
+  /** V8 item 5 — the protection levels this league's dropdowns offer. */
+  protectionLevels?: ProtectionLevels;
   teams: TeamRef[];
   years: DraftPickYear[];
 };

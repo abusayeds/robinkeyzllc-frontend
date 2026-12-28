@@ -13,7 +13,8 @@ export type TradeStatus =
   | "processed";
 
 export type TradeResponse = "pending" | "accepted" | "declined";
-export type TradeAssetKind = "player" | "tradeException" | "draftPick";
+export type TradeAssetKind =
+  "player" | "tradeException" | "draftPick" | "pickChoice";
 
 export const TRADE_STATUS_LABEL: Record<TradeStatus, string> = {
   proposed: "Awaiting replies",
@@ -116,6 +117,31 @@ export type TradeAsset = {
     } | null;
     protectionNote: string | null;
   } | null;
+  /** V8 item 5 — a swap's other pick and swap protection. */
+  swapWithPickId?: number | null;
+  swapTopN?: number | null;
+  /** V8 item 5 — a better/worse of picks deal. */
+  choiceMode?: "better" | "worse" | null;
+  choicePickIds?: number[];
+  /** V8 item 5 — the trade review's chain in plain words, and its status. */
+  deal?: PickDeal | null;
+};
+
+/** V8 item 5 — one pick asset in the trade review. */
+export type PickDeal = {
+  title: string;
+  chip:
+    | "Protected"
+    | "Swap right"
+    | "Pending"
+    | "Rolled over"
+    | "Swapped"
+    | "Not used"
+    | "Decided"
+    | null;
+  text: string;
+  status: string | null;
+  warning: string | null;
 };
 
 export type Trade = {
@@ -177,14 +203,12 @@ export type TpePreview = {
 };
 
 /** Rule 12.6 — what happens in the year a protection holds. */
-export type ProtectionOutcome = "rollover" | "convert" | "end";
+export type ProtectionOutcome =
+  "rollover" | "convert" | "end" | "changesEachYear";
 
 /** V6 5.2 — the salary exceptions a team can take a player in with. */
 export type TakeInKind =
-  | "nonTaxpayerMle"
-  | "roomException"
-  | "biAnnual"
-  | "disabledPlayer";
+  "nonTaxpayerMle" | "roomException" | "biAnnual" | "disabledPlayer";
 
 /** One "Take in with" choice: a salary exception and what is left on it. */
 export type TakeInOption = {
@@ -215,6 +239,16 @@ export type ProposeTradeInput = {
     convertSecondRounds?: number;
     /** V6 6.2 — a conditional pick waits on this protected first. */
     conveysAfterPickId?: number;
+    /** V8 item 5 — changes each year, the 2nds, a swap, better/worse. */
+    protectionSteps?: {
+      steps: { year: number; topN: number }[];
+      then: "convert" | "unprotected" | "gone";
+    };
+    secondRounds?: { year: number; pickId: number; topN: number | null }[];
+    swapWithPickId?: number;
+    swapTopN?: number;
+    choiceMode?: "better" | "worse";
+    choicePickIds?: number[];
     /** V6 5.2 — only on an incoming player; left out means matching. */
     takeInWith?: TakeInKind;
     takeInDpeId?: number;

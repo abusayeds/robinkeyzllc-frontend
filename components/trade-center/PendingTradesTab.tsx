@@ -15,6 +15,7 @@ import {
 import TeamLogo from "@/components/ui/TeamLogo";
 import TradeDetailsModal from "./TradeDetailsModal";
 import TradeConflictPanel from "./TradeConflictPanel";
+import { pickAssetName } from "./PickReview";
 
 const money = (value: number) =>
   `$${Math.round(value).toLocaleString("en-US")}`;
@@ -37,7 +38,11 @@ const dated = (iso: string) =>
   });
 
 const nameOf = (asset: TradeAsset) =>
-  asset.player?.name ?? asset.pick?.label ?? asset.exception?.label ?? "Asset";
+  asset.player?.name ??
+  pickAssetName(asset) ??
+  asset.pick?.label ??
+  asset.exception?.label ??
+  "Asset";
 
 function StatTile({ label, value }: { label: string; value: number }) {
   return (
@@ -122,7 +127,12 @@ export default function PendingTradesTab({
     if (!myTeamId) return;
     setError(null);
     try {
-      await respond({ leagueId, tradeId, teamId: myTeamId, accept: true }).unwrap();
+      await respond({
+        leagueId,
+        tradeId,
+        teamId: myTeamId,
+        accept: true,
+      }).unwrap();
     } catch (e) {
       if ((e as { status?: number })?.status === 409) setConflict(tradeId);
       else setError(errorText(e, "That trade could not be accepted."));
@@ -254,9 +264,7 @@ export default function PendingTradesTab({
             <>
               <button
                 type="button"
-                onClick={() =>
-                  void acceptTrade(trade.id)
-                }
+                onClick={() => void acceptTrade(trade.id)}
                 disabled={busy}
                 className="rounded-lg bg-brand-cta px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-cta-dark disabled:opacity-50"
               >

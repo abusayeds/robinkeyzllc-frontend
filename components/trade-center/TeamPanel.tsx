@@ -9,6 +9,17 @@ import type {
 import { TIER_LABEL, type Tier } from "@/lib/store/api/endpoints/salaryApi";
 import TeamLogo from "@/components/ui/TeamLogo";
 import TpePreview from "./TpePreview";
+import type {
+  ProtectionSteps,
+  SecondRound,
+} from "@/lib/store/api/endpoints/draftApi";
+import {
+  PickChoiceFields,
+  PickProtectionFields,
+  assetTitle,
+  pickSummary,
+  type PickContext,
+} from "./PickTerms";
 
 /** The trade center shows whole dollars, never an abbreviated figure. */
 const money = (value: number) =>
@@ -18,10 +29,11 @@ const signed = (value: number) =>
   `${value >= 0 ? "+" : "-"}${money(Math.abs(value))}`;
 
 /** Rule 12.6 — what happens in the year a protection holds. */
-export type ProtectionOutcome = "rollover" | "convert" | "end";
+export type ProtectionOutcome =
+  "rollover" | "convert" | "end" | "changesEachYear";
 
 export type PickedAsset = {
-  kind: "player" | "tradeException" | "draftPick";
+  kind: "player" | "tradeException" | "draftPick" | "pickChoice";
   fromTeamId: number;
   /** Null until a destination is chosen, which only matters above two teams. */
   toTeamId: number | null;
@@ -64,11 +76,27 @@ export type PickedAsset = {
    */
   lockedProtection?: string | null;
   /** V6 6.2 — the protected own first the draft before, from the inventory. */
-  conditionalOn?: { pickId: number; seasonStartYear: number; label: string } | null;
+  conditionalOn?: {
+    pickId: number;
+    seasonStartYear: number;
+    label: string;
+  } | null;
 
   /** V6 5.2 — the receiving team takes this player in with an exception. */
   takeInWith?: TakeInKind | null;
   takeInDpeId?: number | null;
+
+  // V8 item 5 — Unprotected / Protected / Swap, the later years, the 2nds,
+  // the swap, and the better or worse of 2-3 picks (kind pickChoice).
+  pickMode?: "unprotected" | "protected" | "swap";
+  protectionSteps?: ProtectionSteps | null;
+  secondRounds?: SecondRound[] | null;
+  swapWithPickId?: number | null;
+  swapTopN?: number | null;
+  choiceMode?: "better" | "worse";
+  choicePickIds?: number[];
+  /** Tells two better/worse deals apart on the card. */
+  choiceId?: number;
 };
 
 /** V6 5.2 — the "Take in with" select's value for an asset. */
@@ -77,53 +105,14 @@ export const takeInValue = (asset: PickedAsset) =>
     ? `dpe:${asset.takeInDpeId}`
     : (asset.takeInWith ?? "");
 
-/**
- * Rule 12.5 — the covers owners actually use. Top-14 is "lottery protected"
- * because that is what everyone calls it; the rule is the same.
- */
-export const PROTECTION_OPTIONS: {
-  topN: number | null;
-  label: string;
-  blurb: string;
-}[] = [
-  {
-    topN: null,
-    label: "Unprotected",
-    blurb: "Conveys wherever it lands.",
-  },
-  {
-    topN: 14,
-    label: "Lottery Protected",
-    blurb: "Conveys only outside the lottery, picks 15-30.",
-  },
-  {
-    topN: 5,
-    label: "Top-5 Protected",
-    blurb: "Stays put if it lands in the top 5.",
-  },
-  {
-    topN: 10,
-    label: "Top-10 Protected",
-    blurb: "Stays put if it lands in the top 10.",
-  },
-];
-
-/** Rule 12.6 — what the obligation becomes when the protection holds. */
-export const PROTECTION_OUTCOMES: {
-  value: ProtectionOutcome;
-  label: string;
-}[] = [
-  { value: "rollover", label: "Rolls over to the next draft" },
-  { value: "convert", label: "Converts to second-round pick(s)" },
-  { value: "end", label: "Extinguished" },
-];
-
 export const assetKey = (asset: PickedAsset) =>
   asset.kind === "player"
     ? `p${asset.leaguePlayerId}`
     : asset.kind === "draftPick"
       ? `d${asset.draftPickId}`
-      : `e${asset.tradeExceptionId}`;
+      : asset.kind === "pickChoice"
+        ? `c${asset.choiceId}`
+        : `e${asset.tradeExceptionId}`;
 
 /** The tier badge colour, from where the team lands after the trade. */
 const TIER_TONE: Record<string, string> = {
@@ -152,6 +141,7 @@ export default function TeamPanel({
   receiving,
   using,
   otherTeams,
+  pickContext,
   onAddAsset,
   onRemoveAsset,
   onRetarget,
@@ -171,6 +161,8 @@ export default function TeamPanel({
   /** Rule 7.4 — trade exceptions this team is spending, not sending. */
   using: PickedAsset[];
   otherTeams: TeamCard[];
+  /** V8 item 5 — the league's protection levels, picks and team names. */
+  pickContext: PickContext;
   onAddAsset: () => void;
   onRemoveAsset: (asset: PickedAsset) => void;
   onRetarget: (asset: PickedAsset, toTeamId: number) => void;
@@ -247,6 +239,7 @@ export default function TeamPanel({
             key={assetKey(asset)}
             asset={asset}
             otherTeams={otherTeams}
+            pickContext={pickContext}
             onRemove={() => onRemoveAsset(asset)}
             onRetarget={(toTeamId) => onRetarget(asset, toTeamId)}
             onProtect={(terms) => onProtect(asset, terms)}
@@ -266,58 +259,58 @@ export default function TeamPanel({
                 key={assetKey(asset)}
                 className="rounded-lg border border-brand-border px-3 py-2"
               >
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  {asset.kind === "player" && asset.playerId !== undefined ? (
-                    <button
-                      type="button"
-                      onClick={() => onOpenPlayer(asset.playerId as number)}
-                      title={`Open ${asset.label}'s card`}
-                      className="block max-w-full truncate text-left text-sm font-medium text-brand-dark underline decoration-dotted"
-                    >
-                      {asset.label}
-                    </button>
-                  ) : (
-                    <p className="truncate text-sm font-medium text-brand-dark">
-                      {asset.label}
-                    </p>
-                  )}
-                  {asset.salary > 0 ? (
-                    <p className="text-[11px] text-brand-muted">
-                      {money(asset.salary)}
-                    </p>
-                  ) : null}
-                </div>
-                <span className="shrink-0 text-xs font-semibold text-brand-cta-dark">
-                  + In
-                </span>
-              </div>
-              {asset.kind === "player" && evaluation?.takeInOptions ? (
-                <label className="mt-1.5 block text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-muted">
-                  Take in with
-                  <select
-                    value={takeInValue(asset)}
-                    onChange={(e) => onTakeIn(asset, e.target.value)}
-                    data-testid={`take-in-${asset.leaguePlayerId}`}
-                    className="mt-1 w-full rounded-lg border border-brand-border bg-white px-2 py-1.5 text-xs font-normal normal-case tracking-normal text-brand-dark focus:border-brand-cta focus:outline-none"
-                  >
-                    <option value="">
-                      Salary matching or a traded player exception
-                    </option>
-                    {evaluation.takeInOptions.map((option) => (
-                      <option
-                        key={option.key}
-                        value={option.key}
-                        disabled={!option.available}
-                        title={option.why ?? undefined}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    {asset.kind === "player" && asset.playerId !== undefined ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPlayer(asset.playerId as number)}
+                        title={`Open ${asset.label}'s card`}
+                        className="block max-w-full truncate text-left text-sm font-medium text-brand-dark underline decoration-dotted"
                       >
-                        {option.label} · {money(option.remaining)} left
-                        {option.available ? "" : ` (${option.why})`}
+                        {asset.label}
+                      </button>
+                    ) : (
+                      <p className="truncate text-sm font-medium text-brand-dark">
+                        {assetTitle(asset)}
+                      </p>
+                    )}
+                    {asset.salary > 0 ? (
+                      <p className="text-[11px] text-brand-muted">
+                        {money(asset.salary)}
+                      </p>
+                    ) : null}
+                  </div>
+                  <span className="shrink-0 text-xs font-semibold text-brand-cta-dark">
+                    + In
+                  </span>
+                </div>
+                {asset.kind === "player" && evaluation?.takeInOptions ? (
+                  <label className="mt-1.5 block text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-muted">
+                    Take in with
+                    <select
+                      value={takeInValue(asset)}
+                      onChange={(e) => onTakeIn(asset, e.target.value)}
+                      data-testid={`take-in-${asset.leaguePlayerId}`}
+                      className="mt-1 w-full rounded-lg border border-brand-border bg-white px-2 py-1.5 text-xs font-normal normal-case tracking-normal text-brand-dark focus:border-brand-cta focus:outline-none"
+                    >
+                      <option value="">
+                        Salary matching or a traded player exception
                       </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
+                      {evaluation.takeInOptions.map((option) => (
+                        <option
+                          key={option.key}
+                          value={option.key}
+                          disabled={!option.available}
+                          title={option.why ?? undefined}
+                        >
+                          {option.label} · {money(option.remaining)} left
+                          {option.available ? "" : ` (${option.why})`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
               </div>
             ))}
           </>
@@ -482,7 +475,12 @@ export default function TeamPanel({
   );
 }
 
-export type ProtectionTerms = {
+/**
+ * The terms a pick card can change. Only the keys given change; the builder
+ * merges them into the asset.
+ */
+export type ProtectionTerms = Partial<{
+  pickMode: "unprotected" | "protected" | "swap";
   protectedTopN: number | null;
   protectionOutcome: ProtectionOutcome | null;
   protectionFinalYear: number | null;
@@ -490,41 +488,14 @@ export type ProtectionTerms = {
   rolloverTopN: number | null;
   convertSecondRounds: number | null;
   conveysAfterPickId: number | null;
-};
-
-const coverOf = (topN: number) =>
-  topN === 14 ? "Lottery protected" : `Top-${topN} protected`;
-
-/** Rules 12.5-12.7 and V6 6.1 in one line, the same wording the server uses. */
-function protectionSummary(asset: PickedAsset): string {
-  if (asset.lockedProtection) return asset.lockedProtection;
-  if (asset.conveysAfterPickId && asset.pickYear) {
-    return `Conveys the year after the ${asset.pickYear - 1} 1st conveys`;
-  }
-  if (!asset.protectedTopN) return "Unprotected";
-  const cover = coverOf(asset.protectedTopN);
-  switch (asset.protectionOutcome) {
-    case "rollover": {
-      const next =
-        asset.rolloverTopN && asset.rolloverTopN !== asset.protectedTopN
-          ? ` ${coverOf(asset.rolloverTopN).toLowerCase()}`
-          : "";
-      return asset.protectionFinalYear
-        ? `${cover}, rolls over${next} to the next draft, unprotected in ${asset.protectionFinalYear}`
-        : `${cover}, rolls over${next}`;
-    }
-    case "convert": {
-      const count = asset.convertSecondRounds ?? 1;
-      return count > 1
-        ? `${cover}, converts to ${count} second-round picks`
-        : `${cover}, converts to a second-round pick`;
-    }
-    case "end":
-      return `${cover}, extinguished if it doesn't convey`;
-    default:
-      return `${cover} — needs a fallback`;
-  }
-}
+  protectionSteps: ProtectionSteps | null;
+  secondRounds: SecondRound[] | null;
+  swapWithPickId: number | null;
+  swapTopN: number | null;
+  choiceMode: "better" | "worse";
+  choicePickIds: number[];
+  pickYear: number;
+}>;
 
 /**
  * V6 6.2 — the protected own first a conditional pick can wait on: the one
@@ -555,9 +526,6 @@ function conditionalFor(
     : null;
 }
 
-/** Top-N choices for the drafts a rollover reaches. */
-const ROLLOVER_COVERS = [14, 10, 5, 3, 1];
-
 /**
  * One asset on its way out, with the pick terms folded away underneath.
  *
@@ -567,6 +535,7 @@ const ROLLOVER_COVERS = [14, 10, 5, 3, 1];
 function AssetRow({
   asset,
   otherTeams,
+  pickContext,
   onRemove,
   onRetarget,
   onProtect,
@@ -575,6 +544,7 @@ function AssetRow({
 }: {
   asset: PickedAsset;
   otherTeams: TeamCard[];
+  pickContext: PickContext;
   onRemove: () => void;
   onRetarget: (toTeamId: number) => void;
   onProtect: (terms: ProtectionTerms) => void;
@@ -584,47 +554,25 @@ function AssetRow({
   conditional: { pickId: number; year: number } | null;
 }) {
   const [open, setOpen] = useState(false);
-  const isPick = asset.kind === "draftPick";
+  const isPick = asset.kind === "draftPick" || asset.kind === "pickChoice";
   // A player's row opens his card; a pick's row folds out its terms; an
   // exception's row does neither.
   const cardFor =
     asset.kind === "player" && asset.playerId !== undefined && onOpenPlayer
       ? asset.playerId
       : null;
-  const protectedPick = Boolean(asset.protectedTopN);
 
-  // Rule 12.7 — a rollover has to name a year after the draft the pick is
-  // in, and V6 6.1 — never past the last draft the league allows trading.
-  const rolloverYears: number[] = [];
-  if (asset.pickYear) {
-    const last = asset.lastTradeableYear ?? asset.pickYear + 4;
-    for (let year = asset.pickYear + 1; year <= last; year += 1) {
-      rolloverYears.push(year);
-    }
-  }
-  const presetTopN = PROTECTION_OPTIONS.map((option) => option.topN);
-  const customTopN =
-    Boolean(asset.protectedTopN) && !presetTopN.includes(asset.protectedTopN!);
+  const setTerms = (patch: Partial<ProtectionTerms>) => onProtect(patch);
 
-  const setTerms = (patch: Partial<ProtectionTerms>) =>
-    onProtect({
-      protectedTopN: asset.protectedTopN ?? null,
-      protectionOutcome: asset.protectionOutcome ?? null,
-      protectionFinalYear: asset.protectionFinalYear ?? null,
-      protectionNote: asset.protectionNote ?? null,
-      rolloverTopN: asset.rolloverTopN ?? null,
-      convertSecondRounds: asset.convertSecondRounds ?? null,
-      conveysAfterPickId: asset.conveysAfterPickId ?? null,
-      ...patch,
-    });
-  const protect = (topN: number) =>
-    setTerms({
-      protectedTopN: topN,
-      conveysAfterPickId: null,
-      // A protection with no fallback is an obligation nobody can settle,
-      // so one is chosen up front.
-      protectionOutcome: asset.protectionOutcome ?? "convert",
-    });
+  // V8 item 5 — a swap and a better/worse deal name themselves.
+  const title = assetTitle(asset);
+  const summary = isPick ? pickSummary(asset, pickContext) : "";
+  const needsSeconds =
+    (asset.protectionOutcome === "convert" ||
+      (asset.protectionOutcome === "changesEachYear" &&
+        asset.protectionSteps?.then === "convert")) &&
+    (!asset.secondRounds?.length ||
+      asset.secondRounds.some((one) => !one.pickId));
 
   return (
     <div className="rounded-lg border border-brand-border bg-brand-soft/40 px-3 py-2">
@@ -646,29 +594,27 @@ function AssetRow({
               cardFor !== null ? "underline decoration-dotted" : ""
             }`}
           >
-            {asset.label}
-            {asset.sub ? (
+            {title}
+            {asset.sub && asset.kind !== "pickChoice" ? (
               <span className="ml-1.5 text-[10px] font-semibold text-brand-muted">
                 {asset.sub}
               </span>
             ) : null}
           </p>
-          <p className="flex items-center gap-1 truncate text-[11px] text-brand-muted">
+          <p
+            className={`flex gap-1 text-[11px] text-brand-muted ${
+              isPick ? "items-start" : "items-center truncate"
+            }`}
+          >
             {isPick ? (
               <>
                 {open ? (
-                  <FiChevronDown className="h-3 w-3 shrink-0" />
+                  <FiChevronDown className="mt-0.5 h-3 w-3 shrink-0" />
                 ) : (
-                  <FiChevronRight className="h-3 w-3 shrink-0" />
+                  <FiChevronRight className="mt-0.5 h-3 w-3 shrink-0" />
                 )}
-                <span
-                  className={
-                    protectedPick && !asset.protectionOutcome
-                      ? "text-amber-600"
-                      : undefined
-                  }
-                >
-                  {protectionSummary(asset)}
+                <span className={needsSeconds ? "text-amber-600" : undefined}>
+                  {summary}
                 </span>
               </>
             ) : asset.kind === "player" ? (
@@ -712,235 +658,62 @@ function AssetRow({
 
       {isPick && open ? (
         <div className="mt-2 border-t border-brand-border pt-2">
-          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
-            Protection
-          </p>
           {asset.lockedProtection ? (
-            <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800">
-              Already protected: {asset.lockedProtection}. A team can add
-              protection to a pick it acquired only if that pick has no
-              protection yet.
-            </p>
+            <>
+              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
+                Protection
+              </p>
+              <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800">
+                Already protected: {asset.lockedProtection}. A team can add
+                protection to a pick it acquired only if that pick has no
+                protection yet.
+              </p>
+            </>
+          ) : asset.kind === "pickChoice" ? (
+            <PickChoiceFields
+              asset={asset}
+              ctx={pickContext}
+              setTerms={setTerms}
+            />
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-1.5">
-                {PROTECTION_OPTIONS.map((option) => {
-                  const active =
-                    !asset.conveysAfterPickId &&
-                    (asset.protectedTopN ?? null) === option.topN;
-                  return (
-                    <button
-                      key={option.label}
-                      type="button"
-                      title={option.blurb}
-                      onClick={() =>
-                        option.topN === null
-                          ? setTerms({
-                              protectedTopN: null,
-                              protectionOutcome: null,
-                              protectionFinalYear: null,
-                              rolloverTopN: null,
-                              convertSecondRounds: null,
-                              conveysAfterPickId: null,
-                            })
-                          : protect(option.topN)
-                      }
-                      className={`rounded-lg border px-2 py-1.5 text-left text-[11px] transition ${
-                        active
-                          ? "border-brand-cta bg-brand-cta/10 text-brand-cta-dark"
-                          : "border-brand-border text-brand-dark hover:bg-white"
-                      }`}
-                    >
-                      <span className="block font-semibold">{option.label}</span>
-                    </button>
-                  );
-                })}
+              <PickProtectionFields
+                asset={asset}
+                ctx={pickContext}
+                setTerms={setTerms}
+              />
+              {conditional && !asset.swapWithPickId && !asset.protectedTopN ? (
                 <button
                   type="button"
-                  title="Stays put if it lands in the top N."
-                  onClick={() => protect(customTopN ? asset.protectedTopN! : 3)}
-                  className={`col-span-2 flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-left text-[11px] transition ${
-                    customTopN
+                  title="Conveys in the draft after that protected pick conveys, and moves back a year each time it doesn't."
+                  onClick={() =>
+                    setTerms({
+                      pickMode: "unprotected",
+                      protectedTopN: null,
+                      protectionOutcome: null,
+                      protectionFinalYear: null,
+                      rolloverTopN: null,
+                      convertSecondRounds: null,
+                      conveysAfterPickId: asset.conveysAfterPickId
+                        ? null
+                        : conditional.pickId,
+                    })
+                  }
+                  className={`mt-2 w-full rounded-lg border px-2 py-1.5 text-left text-[11px] transition ${
+                    asset.conveysAfterPickId
                       ? "border-brand-cta bg-brand-cta/10 text-brand-cta-dark"
                       : "border-brand-border text-brand-dark hover:bg-white"
                   }`}
                 >
-                  <span className="font-semibold">Top-N Protected</span>
-                  {customTopN ? (
-                    <input
-                      type="number"
-                      min={1}
-                      max={60}
-                      value={asset.protectedTopN ?? ""}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => {
-                        const n = Number(e.target.value);
-                        if (n >= 1 && n <= 60) protect(n);
-                      }}
-                      aria-label="Protected top N"
-                      className="w-14 rounded border border-brand-border bg-white px-1.5 py-0.5 text-xs text-brand-dark outline-none"
-                    />
-                  ) : null}
+                  <span className="block font-semibold">
+                    Conveys the year after the {conditional.year} 1st conveys
+                  </span>
                 </button>
-                {conditional ? (
-                  <button
-                    type="button"
-                    title="Conveys in the draft after that protected pick conveys, and moves back a year each time it doesn't."
-                    onClick={() =>
-                      setTerms({
-                        protectedTopN: null,
-                        protectionOutcome: null,
-                        protectionFinalYear: null,
-                        rolloverTopN: null,
-                        convertSecondRounds: null,
-                        conveysAfterPickId: conditional.pickId,
-                      })
-                    }
-                    className={`col-span-2 rounded-lg border px-2 py-1.5 text-left text-[11px] transition ${
-                      asset.conveysAfterPickId
-                        ? "border-brand-cta bg-brand-cta/10 text-brand-cta-dark"
-                        : "border-brand-border text-brand-dark hover:bg-white"
-                    }`}
-                  >
-                    <span className="block font-semibold">
-                      Conveys the year after the {conditional.year} 1st conveys
-                    </span>
-                  </button>
-                ) : null}
-              </div>
-
-              {protectedPick ? (
-                <>
-                  <label className="mt-2 block">
-                    <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
-                      If it doesn&apos;t convey
-                    </span>
-                    <select
-                      value={asset.protectionOutcome ?? "convert"}
-                      onChange={(e) =>
-                        setTerms({
-                          protectionOutcome: e.target.value as ProtectionOutcome,
-                          protectionFinalYear:
-                            e.target.value === "rollover"
-                              ? (asset.protectionFinalYear ??
-                                rolloverYears[0] ??
-                                null)
-                              : null,
-                          rolloverTopN:
-                            e.target.value === "rollover"
-                              ? (asset.rolloverTopN ?? null)
-                              : null,
-                          convertSecondRounds:
-                            e.target.value === "convert"
-                              ? (asset.convertSecondRounds ?? 1)
-                              : null,
-                        })
-                      }
-                      className="w-full rounded-md border border-brand-border bg-white px-2 py-1 text-xs outline-none focus:border-brand-cta"
-                    >
-                      {PROTECTION_OUTCOMES.map((outcome) => (
-                        <option
-                          key={outcome.value}
-                          value={outcome.value}
-                          disabled={
-                            outcome.value === "rollover" &&
-                            rolloverYears.length === 0
-                          }
-                        >
-                          {outcome.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  {asset.protectionOutcome === "rollover" ? (
-                    <>
-                      <label className="mt-2 block">
-                        <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
-                          Protection in the next drafts
-                        </span>
-                        <select
-                          value={asset.rolloverTopN ?? ""}
-                          onChange={(e) =>
-                            setTerms({
-                              rolloverTopN: e.target.value
-                                ? Number(e.target.value)
-                                : null,
-                            })
-                          }
-                          className="w-full rounded-md border border-brand-border bg-white px-2 py-1 text-xs outline-none focus:border-brand-cta"
-                        >
-                          <option value="">
-                            Same ({coverOf(asset.protectedTopN!).toLowerCase()})
-                          </option>
-                          {ROLLOVER_COVERS.filter(
-                            (n) => n !== asset.protectedTopN,
-                          ).map((n) => (
-                            <option key={n} value={n}>
-                              {coverOf(n)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="mt-2 block">
-                        <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
-                          Conveys unprotected in
-                        </span>
-                        <select
-                          value={asset.protectionFinalYear ?? rolloverYears[0]}
-                          onChange={(e) =>
-                            setTerms({
-                              protectionFinalYear: Number(e.target.value),
-                            })
-                          }
-                          className="w-full rounded-md border border-brand-border bg-white px-2 py-1 text-xs outline-none focus:border-brand-cta"
-                        >
-                          {rolloverYears.map((year) => (
-                            <option key={year} value={year}>
-                              {year}
-                            </option>
-                          ))}
-                        </select>
-                        {asset.lastTradeableYear ? (
-                          <span className="mt-1 block text-[10px] text-brand-muted">
-                            Can&apos;t roll over past {asset.lastTradeableYear}, the
-                            last draft the league allows trading.
-                          </span>
-                        ) : null}
-                      </label>
-                    </>
-                  ) : null}
-
-                  {asset.protectionOutcome === "convert" ? (
-                    <label className="mt-2 block">
-                      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
-                        Second-round picks
-                      </span>
-                      <select
-                        value={asset.convertSecondRounds ?? 1}
-                        onChange={(e) =>
-                          setTerms({
-                            convertSecondRounds: Number(e.target.value),
-                          })
-                        }
-                        className="w-full rounded-md border border-brand-border bg-white px-2 py-1 text-xs outline-none focus:border-brand-cta"
-                      >
-                        {[1, 2, 3, 4].map((count) => (
-                          <option key={count} value={count}>
-                            {count === 1
-                              ? "One second-round pick"
-                              : `${count} second-round picks`}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ) : null}
-                </>
               ) : null}
             </>
           )}
 
-          <label className="mt-2 block">
+          <label className="mt-3 block">
             <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-brand-muted">
               Notes (Optional)
             </span>

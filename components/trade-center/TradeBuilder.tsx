@@ -24,6 +24,8 @@ import TeamPanel, {
   type TeamCard,
 } from "./TeamPanel";
 import TradeValidation from "./TradeValidation";
+import { useDraftPicksQuery } from "@/lib/store/api/endpoints/draftApi";
+import { cityOf, type PickContext } from "./PickTerms";
 
 const money = (value: number) =>
   `$${Math.round(value).toLocaleString("en-US")}`;
@@ -97,6 +99,25 @@ export default function TradeBuilder({
   // Records come from the standings, which is also where the league's own
   // ordering lives — a card should not invent its own idea of who is first.
   const { data: standings } = useLeagueStandingsQuery({ leagueId });
+
+  // V8 item 5 — the pick cards build their dropdowns from the league's
+  // protection levels and every pick in it.
+  const { data: inventory } = useDraftPicksQuery(leagueId);
+  const pickContext: PickContext = useMemo(
+    () => ({
+      levels: inventory?.protectionLevels ?? null,
+      picks: (inventory?.years ?? []).flatMap((year) => year.picks),
+      city: (teamId: number) =>
+        cityOf(
+          inventory?.teams.find((team) => team.id === teamId)?.name ?? "Team",
+        ),
+      lastTradeableYear:
+        (inventory?.currentSeasonStartYear ?? 0) +
+        (inventory?.windowDrafts ?? 0) -
+        1,
+    }),
+    [inventory],
+  );
 
   const placeOf = useMemo(() => {
     const rows = standings?.standings ?? [];
@@ -315,6 +336,25 @@ export default function TradeBuilder({
           rolloverTopN: asset.rolloverTopN ?? undefined,
           convertSecondRounds: asset.convertSecondRounds ?? undefined,
           conveysAfterPickId: asset.conveysAfterPickId ?? undefined,
+          // V8 item 5 — changes each year, the 2nds, a swap, better/worse.
+          protectionSteps:
+            asset.protectionOutcome === "changesEachYear"
+              ? (asset.protectionSteps ?? undefined)
+              : undefined,
+          secondRounds:
+            asset.protectionOutcome === "convert" ||
+            (asset.protectionOutcome === "changesEachYear" &&
+              asset.protectionSteps?.then === "convert")
+              ? (asset.secondRounds ?? undefined)
+              : undefined,
+          swapWithPickId: asset.swapWithPickId ?? undefined,
+          swapTopN: asset.swapTopN ?? undefined,
+          choiceMode:
+            asset.kind === "pickChoice"
+              ? (asset.choiceMode ?? "worse")
+              : undefined,
+          choicePickIds:
+            asset.kind === "pickChoice" ? asset.choicePickIds : undefined,
           // V6 5.2 — only on an incoming player taken in with an exception.
           takeInWith: asset.takeInWith ?? undefined,
           takeInDpeId: asset.takeInDpeId ?? undefined,
@@ -483,6 +523,7 @@ export default function TradeBuilder({
                 asset.fromTeamId === team.id && asset.toTeamId === team.id,
             )}
             otherTeams={inTrade.filter((other) => other.id !== team.id)}
+            pickContext={pickContext}
             onAddAsset={() => setAddAssetFor(team.id)}
             onRemoveAsset={removeAsset}
             onRetarget={retarget}
