@@ -599,7 +599,8 @@ export default function AddAssetModal({
                                       showText={false}
                                     />
                                   ) : null}
-                                  <p className="truncate text-xs text-brand-muted">
+                                  {/* V8 item 13 — the whole message, wrapped, never cut. */}
+                                  <p className="text-xs text-brand-muted">
                                     {pick.isTraded
                                       ? `via ${pick.originalTeam.abbr} · `
                                       : ""}
