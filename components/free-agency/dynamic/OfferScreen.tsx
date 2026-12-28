@@ -69,7 +69,8 @@ export default function OfferScreen({
   teamId: number;
   leaguePlayerId: number | null;
   onClose: () => void;
-  onSent: (message: string) => void;
+  /** `ok` false: declined on the spot (V8 item 11: no check mark). */
+  onSent: (message: string, ok?: boolean) => void;
 }) {
   const open = leaguePlayerId !== null;
   const { data: screen, isFetching, error: loadError } = useDfaOfferScreenQuery(
@@ -379,6 +380,7 @@ export default function OfferScreen({
           r.status === "declined"
             ? `${screen.player.name}: ${r.message ?? "Below his asking range: declined automatically."}`
             : `Offer sent to ${screen.player.name}'s agent.`,
+          r.status !== "declined",
         );
       }
       setSwitchWarning(null);

@@ -48,7 +48,7 @@ export default function DynamicExtensionModal({
   leaguePlayerId: number | null;
   playerName: string;
   onClose: () => void;
-  onDone: (message: string) => void;
+  onDone: (message: string, ok?: boolean) => void;
 }) {
   const open = leaguePlayerId !== null;
   const { data, error: loadError, isFetching } = useDfaExtensionScreenQuery(
@@ -145,6 +145,7 @@ export default function DynamicExtensionModal({
           : r.status === "declined"
             ? `${playerName}: ${r.message ?? "Not enough. He'd rather wait."}`
             : `Extension offer sent to ${playerName}'s agent.`,
+        r.status !== "declined",
       );
       onClose();
     } catch (e) {

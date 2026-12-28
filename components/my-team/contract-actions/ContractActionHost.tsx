@@ -45,7 +45,8 @@ export default function ContractActionHost({
   capRoomFor: CapRoomBySeason;
   roster: { standard: number; minRosterSize: number };
   onClose: () => void;
-  onDone: (message: string) => void;
+  /** `ok` false: an extension declined on the spot. */
+  onDone: (message: string, ok?: boolean) => void;
 }) {
   const router = useRouter();
   // Dynamic Free Agency: extensions go to the player agent.

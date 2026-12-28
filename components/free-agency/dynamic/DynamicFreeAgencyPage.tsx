@@ -22,6 +22,7 @@ import GroupsTab from "./GroupsTab";
 import MyOffersTab from "./MyOffersTab";
 import OfferScreen from "./OfferScreen";
 import SignedPlayersTab from "./SignedPlayersTab";
+import OfferSentModal from "@/components/ui/OfferSentModal";
 import {
   ErrorBanner,
   Notice,
@@ -78,6 +79,11 @@ export default function DynamicFreeAgencyPage({
   const [offerFor, setOfferFor] = useState<number | null>(null);
   const [cardFor, setCardFor] = useState<number | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  // V8 item 11: "Offer sent to …'s agent." as a popup, not the green bar.
+  const [offerSent, setOfferSent] = useState<{
+    message: string;
+    ok: boolean;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // ?player=<leaguePlayerId> (the contracts menu's Re-sign) opens his offer screen.
@@ -294,12 +300,19 @@ export default function DynamicFreeAgencyPage({
           teamId={myTeamId}
           leaguePlayerId={offerFor}
           onClose={() => setOfferFor(null)}
-          onSent={(m) => {
-            setFlash(m);
+          onSent={(message, ok = true) => {
+            setFlash(null);
+            setOfferSent({ message, ok });
             setTab("My Offers");
           }}
         />
       ) : null}
+
+      <OfferSentModal
+        message={offerSent?.message ?? null}
+        ok={offerSent?.ok}
+        onClose={() => setOfferSent(null)}
+      />
     </div>
   );
 }

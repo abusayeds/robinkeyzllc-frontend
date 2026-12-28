@@ -29,6 +29,7 @@ import PlayerDetailModal from "./PlayerDetailModal";
 import { CONTRACTS_SUBNAV } from "./subnav";
 import TeamSelector from "./TeamSelector";
 import { useViewedTeam } from "./viewedTeam";
+import OfferSentModal from "@/components/ui/OfferSentModal";
 
 /**
  * V6 (client notes page 39) — the Contracts page always shows 7 seasons,
@@ -71,6 +72,11 @@ export default function ContractsPage() {
     choice: ActionChoice;
   } | null>(null);
   const closeAction = useCallback(() => setActing(null), []);
+  // V8 item 11: an extension offer's answer is a popup, not the notice bar.
+  const [offerSent, setOfferSent] = useState<{
+    message: string;
+    ok: boolean;
+  } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const isMyTeam = activeTeamId !== null && activeTeamId === myTeamId;
@@ -303,9 +309,20 @@ export default function ContractsPage() {
                 minRosterSize: data.rules?.minRosterSize ?? 0,
               }}
               onClose={closeAction}
-              onDone={setNotice}
+              onDone={(message, ok = true) => {
+                if (acting.choice.action.key === "extension") {
+                  setOfferSent({ message, ok });
+                } else {
+                  setNotice(message);
+                }
+              }}
             />
           ) : null}
+          <OfferSentModal
+            message={offerSent?.message ?? null}
+            ok={offerSent?.ok}
+            onClose={() => setOfferSent(null)}
+          />
         </>
       )}
     </div>
