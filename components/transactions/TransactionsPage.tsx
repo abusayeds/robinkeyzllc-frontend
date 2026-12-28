@@ -3,7 +3,9 @@
 import { useMemo, useState } from "react";
 import { FiArrowRight, FiX } from "react-icons/fi";
 import { useDraftPicksQuery } from "@/lib/store/api/endpoints/draftApi";
+import { useLeagueHistoryQuery } from "@/lib/store/api/endpoints/historyApi";
 import { useLeagueTransactionsQuery } from "@/lib/store/api/endpoints/transactionsApi";
+import SeasonSelect from "@/components/common/SeasonSelect";
 import { useAppSelector } from "@/lib/store/hooks";
 import TransactionRow from "./TransactionRow";
 import DraftPicksTable from "./DraftPicksTable";
@@ -23,9 +25,16 @@ export default function TransactionsPage() {
   const activeLeague = useAppSelector((s) => s.activeLeague.current);
   const leagueId = activeLeague?.id;
 
+  // V8 item 4: one season at a time, the current one first.
+  const [season, setSeason] = useState<number | null>(null);
+  const { data: history } = useLeagueHistoryQuery(leagueId as number, {
+    skip: !leagueId,
+  });
+  const shownSeason = season ?? history?.currentSeasonStartYear ?? undefined;
+
   const { data, isLoading } = useLeagueTransactionsQuery(
-    { leagueId: leagueId as number },
-    { skip: !leagueId },
+    { leagueId: leagueId as number, season: shownSeason },
+    { skip: !leagueId || !history },
   );
 
   const [tab, setTab] = useState<Tab>("All");
@@ -77,12 +86,15 @@ export default function TransactionsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-brand-dark">Transactions</h1>
-        <p className="text-sm text-brand-muted">
-          Recent trades, signings, waivers, draft selections and pick movement
-          across the league.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-brand-dark">Transactions</h1>
+          <p className="text-sm text-brand-muted">
+            Recent trades, signings, waivers, draft selections and pick movement
+            across the league.
+          </p>
+        </div>
+        <SeasonSelect leagueId={leagueId} value={season} onChange={setSeason} />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-border">

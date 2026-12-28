@@ -31,6 +31,10 @@ import {
 } from "@/lib/store/api/endpoints/tradeApi";
 import { SLOT_LABEL, STATUS_LABEL } from "@/lib/store/api/endpoints/rosterApi";
 import { useModalShell } from "@/lib/useModalShell";
+import {
+  usePlayerHistoryQuery,
+  type PlayerHistoryContract,
+} from "@/lib/store/api/endpoints/historyApi";
 
 const seasonLabel = (startYear: number) =>
   `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
@@ -241,7 +245,16 @@ export default function PlayerDetailModal({
               {tab === "overview" ? (
                 <OverviewTab data={data} zone={zone} onTab={setTab} />
               ) : tab === "contract" ? (
-                <ContractTab data={data} zone={zone} />
+                <>
+                  <ContractTab data={data} zone={zone} />
+                  {leagueId ? (
+                    <ContractHistory
+                      leagueId={leagueId}
+                      playerId={playerId}
+                      currentId={data.contract?.id ?? null}
+                    />
+                  ) : null}
+                </>
               ) : tab === "stats" ? (
                 <StatsTab data={data} avora={avora} />
               ) : tab === "gameLog" ? (
@@ -1239,5 +1252,92 @@ function AwardsTab({
         </p>
       </div>
     </>
+  );
+}
+
+/** V8 item 4: how a contract in his league history was signed. */
+function signedLabel(contract: PlayerHistoryContract) {
+  if (contract.contractType === "tenDay") return "10-day";
+  if (contract.contractType === "rookieScale") return "Rookie scale";
+  if (contract.contractType === "veteranMinimum") return "Minimum";
+  switch (contract.source) {
+    case "import":
+      return "Imported";
+    case "startupSeed":
+      return "Startup draft";
+    case "waiverClaim":
+      return "Waiver claim";
+    case "commissionerEdit":
+      return "Entered by the commissioner";
+    default:
+      return "Free agency";
+  }
+}
+
+/**
+ * V8 item 4: every contract he has had in this league, from its history:
+ * the team, the seasons and salary, how it was signed and how it ended.
+ */
+function ContractHistory({
+  leagueId,
+  playerId,
+  currentId,
+}: {
+  leagueId: number;
+  playerId: number;
+  currentId: number | null;
+}) {
+  const { data } = usePlayerHistoryQuery({ leagueId, playerId });
+  const past = (data?.contracts ?? []).filter((c) => c.id !== currentId);
+  if (!data || past.length === 0) return null;
+
+  const ended = (contract: PlayerHistoryContract) => {
+    const traded = data.trades.find(
+      (t) =>
+        t.fromTeamId === contract.teamId &&
+        t.at &&
+        new Date(t.at) >= new Date(contract.createdAt),
+    );
+    if (contract.endedHow === "waived") return "Waived";
+    if (contract.endedHow === "optionDeclined") {
+      return contract.declinedOption
+        ? `Option declined for ${seasonLabel(contract.declinedOption.seasonStartYear)}`
+        : "Option declined";
+    }
+    if (contract.endedHow === "expired") return "Expired";
+    if (traded) return `Traded to the ${traded.toTeam ?? "another team"}`;
+    return contract.isActive ? "Active" : "Ended";
+  };
+
+  return (
+    <div className={card} data-testid="contract-history">
+      <p className="text-sm font-bold text-brand-dark">Contract history</p>
+      <ul className="mt-1 divide-y divide-brand-border">
+        {[...past].reverse().map((contract) => {
+          const total = contract.years.reduce((sum, y) => sum + y.salary, 0);
+          return (
+            <li key={contract.id} className="py-2 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-semibold text-brand-dark">
+                  {contract.teamName}
+                </span>
+                <span className="text-xs text-brand-muted">
+                  {seasonLabel(contract.startSeasonStartYear)}
+                  {contract.endSeasonStartYear !== contract.startSeasonStartYear
+                    ? ` – ${seasonLabel(contract.endSeasonStartYear)}`
+                    : ""}
+                </span>
+              </div>
+              <div className="mt-0.5 flex items-center justify-between gap-3 text-xs text-brand-muted">
+                <span>
+                  {money(total)} · {signedLabel(contract)}
+                </span>
+                <span>{ended(contract)}</span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

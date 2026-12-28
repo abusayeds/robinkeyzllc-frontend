@@ -4,6 +4,7 @@ import {
   FiUserMinus,
   FiGift,
   FiLayers,
+  FiFileText,
 } from "react-icons/fi";
 import type {
   TransactionItem,
@@ -41,6 +42,18 @@ const iconConfig: Record<
   "Player Drafted": {
     icon: <FiLayers className="h-4 w-4" />,
     tone: "bg-indigo-100 text-indigo-600",
+  },
+  "Option Exercised": {
+    icon: <FiFileText className="h-4 w-4" />,
+    tone: "bg-brand-cta/15 text-brand-cta-dark",
+  },
+  "Option Declined": {
+    icon: <FiFileText className="h-4 w-4" />,
+    tone: "bg-amber-100 text-amber-700",
+  },
+  "Qualifying Offer": {
+    icon: <FiFileText className="h-4 w-4" />,
+    tone: "bg-blue-100 text-blue-600",
   },
 };
 

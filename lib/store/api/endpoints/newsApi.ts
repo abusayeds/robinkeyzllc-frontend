@@ -122,13 +122,20 @@ export const newsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     leagueNews: builder.query<
       LeagueNews,
-      { leagueId: number; limit?: number; category?: NewsCategory }
+      // V8 item 4: `season` narrows it to one league season.
+      {
+        leagueId: number;
+        limit?: number;
+        category?: NewsCategory;
+        season?: number;
+      }
     >({
-      query: ({ leagueId, limit, category }) => ({
+      query: ({ leagueId, limit, category, season }) => ({
         url: `/leagues/${leagueId}/news`,
         params: {
           ...(limit ? { limit } : {}),
           ...(category ? { category } : {}),
+          ...(season ? { season } : {}),
         },
       }),
       transformResponse: (r: ApiResponse<LeagueNews>) => unwrap(r),
@@ -141,16 +148,16 @@ export const newsApi = baseApi.injectEndpoints({
         { type: "Notifications" as const },
       ],
     }),
-    newsItem: builder.query<NewsItemDetail, { leagueId: number; itemId: number }>(
-      {
-        query: ({ leagueId, itemId }) =>
-          `/leagues/${leagueId}/news/${itemId}`,
-        transformResponse: (r: ApiResponse<NewsItemDetail>) => unwrap(r),
-        providesTags: (_result, _error, { leagueId }) => [
-          { type: "Trades" as const, id: leagueId },
-        ],
-      },
-    ),
+    newsItem: builder.query<
+      NewsItemDetail,
+      { leagueId: number; itemId: number }
+    >({
+      query: ({ leagueId, itemId }) => `/leagues/${leagueId}/news/${itemId}`,
+      transformResponse: (r: ApiResponse<NewsItemDetail>) => unwrap(r),
+      providesTags: (_result, _error, { leagueId }) => [
+        { type: "Trades" as const, id: leagueId },
+      ],
+    }),
 
     setNewsHeadline: builder.mutation<
       NewsItemDetail,

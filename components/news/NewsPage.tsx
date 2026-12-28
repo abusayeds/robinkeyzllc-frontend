@@ -2,11 +2,17 @@
 
 import { useMemo, useState } from "react";
 import { FiSearch, FiSliders } from "react-icons/fi";
+import { useLeagueHistoryQuery } from "@/lib/store/api/endpoints/historyApi";
 import { useLeagueNewsQuery } from "@/lib/store/api/endpoints/newsApi";
+import SeasonSelect from "@/components/common/SeasonSelect";
 import { useAppSelector } from "@/lib/store/hooks";
 import NewsCard from "./NewsCard";
 import NewsSidebar from "./NewsSidebar";
-import { FILTER_CATEGORY, FILTER_TABS, categoryMatchesFilter } from "./category";
+import {
+  FILTER_CATEGORY,
+  FILTER_TABS,
+  categoryMatchesFilter,
+} from "./category";
 
 /** V6 (App fixes, News item 1): every post is kept; load 40 at a time. */
 const PAGE = 40;
@@ -18,9 +24,20 @@ export default function NewsPage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<string>("All News");
   const [limit, setLimit] = useState(PAGE);
+  // V8 item 4: one season at a time, the current one first.
+  const [season, setSeason] = useState<number | null>(null);
+  const { data: history } = useLeagueHistoryQuery(leagueId as number, {
+    skip: !leagueId,
+  });
+  const shownSeason = season ?? history?.currentSeasonStartYear ?? undefined;
   const { data, isLoading, isFetching } = useLeagueNewsQuery(
-    { leagueId: leagueId as number, limit, category: FILTER_CATEGORY[filter] },
-    { skip: !leagueId },
+    {
+      leagueId: leagueId as number,
+      limit,
+      category: FILTER_CATEGORY[filter],
+      season: shownSeason,
+    },
+    { skip: !leagueId || !history },
   );
 
   const articles = useMemo(() => data?.articles ?? [], [data]);
@@ -32,11 +49,11 @@ export default function NewsPage() {
         if (!categoryMatchesFilter(a.category, filter)) return false;
         if (!search) return true;
         const haystack = `${a.headline} ${a.excerpt} ${a.players.join(
-          " "
+          " ",
         )} ${a.teams.join(" ")}`.toLowerCase();
         return haystack.includes(search.toLowerCase());
       }),
-    [articles, filter, search]
+    [articles, filter, search],
   );
 
   if (!leagueId) {
@@ -54,12 +71,22 @@ export default function NewsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-brand-dark">League News</h1>
-        <p className="text-sm text-brand-muted">
-          Official league updates, transactions, roster movements, commissioner
-          announcements, and league events.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-brand-dark">League News</h1>
+          <p className="text-sm text-brand-muted">
+            Official league updates, transactions, roster movements,
+            commissioner announcements, and league events.
+          </p>
+        </div>
+        <SeasonSelect
+          leagueId={leagueId}
+          value={season}
+          onChange={(next) => {
+            setSeason(next);
+            setLimit(PAGE);
+          }}
+        />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1fr_300px]">

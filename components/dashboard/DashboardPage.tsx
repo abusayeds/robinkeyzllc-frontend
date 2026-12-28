@@ -6,6 +6,7 @@ import {
   FiAlertTriangle,
   FiArrowRight,
   FiCalendar,
+  FiFileText,
   FiInfo,
   FiRepeat,
   FiLayers,
@@ -118,6 +119,9 @@ const ACTIVITY_ICON: Record<ActivityItem["type"], React.ReactNode> = {
   "Extension Signed": <FiUserPlus className="h-4 w-4" />,
   "Player Waived": <FiUserMinus className="h-4 w-4" />,
   "Player Drafted": <FiLayers className="h-4 w-4" />,
+  "Option Exercised": <FiFileText className="h-4 w-4" />,
+  "Option Declined": <FiFileText className="h-4 w-4" />,
+  "Qualifying Offer": <FiFileText className="h-4 w-4" />,
 };
 
 export default function DashboardPage() {

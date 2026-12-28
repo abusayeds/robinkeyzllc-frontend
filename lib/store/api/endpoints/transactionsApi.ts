@@ -8,14 +8,13 @@ export type TransactionType =
   | "Extension Signed"
   | "Player Waived"
   | "Player Drafted"
-  | "Draft Pick Traded";
+  | "Draft Pick Traded"
+  | "Option Exercised"
+  | "Option Declined"
+  | "Qualifying Offer";
 
 /** The page's tabs group the types; a type belongs to exactly one. */
-export type TransactionCategory =
-  | "Trades"
-  | "Signings"
-  | "Waivers"
-  | "Draft";
+export type TransactionCategory = "Trades" | "Signings" | "Waivers" | "Draft";
 
 export type TransactionItem = {
   id: string;
@@ -40,10 +39,16 @@ export const transactionsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     leagueTransactions: builder.query<
       LeagueTransactions,
-      { leagueId: number; take?: number }
+      // V8 item 4: `season` narrows it to one league season.
+      { leagueId: number; take?: number; season?: number }
     >({
-      query: ({ leagueId, take }) =>
-        `/leagues/${leagueId}/transactions${take ? `?take=${take}` : ""}`,
+      query: ({ leagueId, take, season }) => ({
+        url: `/leagues/${leagueId}/transactions`,
+        params: {
+          ...(take ? { take } : {}),
+          ...(season ? { season } : {}),
+        },
+      }),
       transformResponse: (r: ApiResponse<LeagueTransactions>) => unwrap(r),
       // Everything in the feed is written by a trade, a signing, a waive or a
       // pick move, and each of those already invalidates one of these.

@@ -1,6 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import SeasonSelect from "@/components/common/SeasonSelect";
+import {
+  useHistorySectionQuery,
+  type ArchivedStandings,
+  type ArchivedTeams,
+} from "@/lib/store/api/endpoints/historyApi";
 import { useMyLeaguesQuery } from "@/lib/store/api/endpoints/leagueApi";
 import { useLeagueSalariesQuery } from "@/lib/store/api/endpoints/salaryApi";
 import { useLeagueStandingsQuery } from "@/lib/store/api/endpoints/standingsApi";
@@ -20,18 +26,48 @@ export default function TeamsPage() {
   const activeLeague = useAppSelector((s) => s.activeLeague.current);
   const leagueId = activeLeague?.id;
 
-  const { data: teamList, isLoading } = useLeagueTeamsQuery(
+  // V8 item 4: a past season is read from the league's history archive:
+  // the same figures this page showed, saved as that season ended.
+  const [season, setSeason] = useState<number | null>(null);
+  const past = season !== null;
+  const archivedTeams = useHistorySectionQuery(
+    { leagueId: leagueId as number, season: season ?? 0, section: "teams" },
+    { skip: !leagueId || !past },
+  );
+  const archivedStandings = useHistorySectionQuery(
+    {
+      leagueId: leagueId as number,
+      season: season ?? 0,
+      section: "standings",
+    },
+    { skip: !leagueId || !past },
+  );
+
+  const { data: liveTeams, isLoading: liveLoading } = useLeagueTeamsQuery(
     leagueId as number,
-    { skip: !leagueId },
+    { skip: !leagueId || past },
   );
-  const { data: salaries } = useLeagueSalariesQuery(
+  const { data: liveSalaries } = useLeagueSalariesQuery(
     { leagueId: leagueId as number },
-    { skip: !leagueId },
+    { skip: !leagueId || past },
   );
-  const { data: table } = useLeagueStandingsQuery(
+  const { data: liveTable } = useLeagueStandingsQuery(
     { leagueId: leagueId as number },
-    { skip: !leagueId },
+    { skip: !leagueId || past },
   );
+
+  const savedTeams = archivedTeams.data?.data as ArchivedTeams | undefined;
+  const savedStandings = archivedStandings.data?.data as
+    ArchivedStandings | undefined;
+  const teamList = past ? savedTeams?.list : liveTeams;
+  const salaries = past ? savedTeams?.salaries : liveSalaries;
+  const table = past
+    ? savedStandings
+      ? { standings: savedStandings.table }
+      : undefined
+    : liveTable;
+  const isLoading = past ? archivedTeams.isLoading : liveLoading;
+  const notSaved = past && archivedTeams.isError;
   const { data: memberships = [] } = useMyLeaguesQuery(undefined, {
     skip: !leagueId,
   });
@@ -135,6 +171,9 @@ export default function TeamsPage() {
         <p className="text-sm text-brand-muted">
           {rows.length} teams
           {salaries ? ` · ${seasonLabel(salaries.seasonStartYear)} Season` : ""}
+          {past && savedStandings?.champion
+            ? ` · Champion: ${savedStandings.champion.team}`
+            : ""}
         </p>
       </div>
 
@@ -155,9 +194,38 @@ export default function TeamsPage() {
             </button>
           ))}
         </div>
+        <SeasonSelect
+          leagueId={leagueId}
+          value={season}
+          onChange={(next) => {
+            setSeason(next);
+            setSelected(null);
+          }}
+        />
       </div>
 
-      {isLoading ? (
+      {past && archivedTeams.data ? (
+        <p className="text-xs text-brand-muted">
+          As the {archivedTeams.data.label} season ended. Saved{" "}
+          {new Date(archivedTeams.data.savedAt).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })}
+          .
+        </p>
+      ) : null}
+
+      {notSaved ? (
+        <div className="rounded-xl border border-brand-border bg-white p-10 text-center shadow-card">
+          <p className="text-sm font-semibold text-brand-dark">
+            No saved snapshot for {seasonLabel(season ?? 0)}
+          </p>
+          <p className="mt-1 text-xs text-brand-muted">
+            This season ended before the league&apos;s history archive existed.
+          </p>
+        </div>
+      ) : isLoading ? (
         <p className="text-sm text-brand-muted">Loading teams…</p>
       ) : teams.length === 0 ? (
         <div className="rounded-xl border border-brand-border bg-white p-10 text-center shadow-card">
