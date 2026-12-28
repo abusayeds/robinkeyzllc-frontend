@@ -21,6 +21,9 @@ import type { StandingRow } from "@/lib/store/api/endpoints/standingsApi";
  * and three league facts. Below it, the league wall: every team as a tile by
  * payroll, high to low, coloured by tier, with tier chips that dim the rest.
  * Thresholds come from the league's cap settings.
+ *
+ * V8 item 10: the two are separate cards, so the dashboard can put other
+ * cards between them on a phone (`between`).
  */
 
 type WallTier = Exclude<Tier, "capNotSet">;
@@ -137,6 +140,7 @@ export default function LeagueFinancesCard({
   myTeamId,
   standings,
   onRecordClick,
+  between,
 }: {
   leagueId: number;
   myTeamId: number;
@@ -144,6 +148,8 @@ export default function LeagueFinancesCard({
   standings: StandingRow[];
   /** Tapping the record opens it, as the old Record card did. */
   onRecordClick: (teamId: number) => void;
+  /** Cards shown between League Overview and the league wall. */
+  between?: React.ReactNode;
 }) {
   const { data } = useLeagueFinancesQuery({ leagueId });
   const router = useRouter();
@@ -183,9 +189,9 @@ export default function LeagueFinancesCard({
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-brand-border bg-white shadow-card">
+    <div className="space-y-5">
       {/* Top panel */}
-      <div className="bg-brand-dark p-5 text-white">
+      <div className="overflow-hidden rounded-xl bg-brand-dark p-5 text-white shadow-card">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-base font-semibold">League Overview</h2>
           <span className="text-xs text-white/60">
@@ -320,8 +326,10 @@ export default function LeagueFinancesCard({
         </div>
       </div>
 
+      {between}
+
       {/* League wall */}
-      <div className="p-5">
+      <div className="rounded-xl border border-brand-border bg-white p-5 shadow-card">
         <h3 className="text-base font-semibold text-brand-dark">
           The league wall
         </h3>

@@ -212,6 +212,89 @@ export default function DashboardPage() {
 
   const { team, attention, upcoming, activity } = data;
 
+  const calendarCard = (
+    <Card>
+      <CardHeader title="League Calendar" />
+      {upcoming.length === 0 ? (
+        <p className="text-sm text-brand-muted">
+          The commissioner has not put any dates on the calendar.
+        </p>
+      ) : (
+        <ul className="divide-y divide-brand-border">
+          {upcoming.map((event) => (
+            <li
+              key={event.id}
+              className="flex items-start justify-between gap-3 py-2.5"
+            >
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 shrink-0 text-brand-muted">
+                  <FiCalendar className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-brand-dark">
+                    {event.title}
+                  </p>
+                  <span
+                    className={`mt-1 inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${PHASE_COLOR[event.phase]}`}
+                  >
+                    {PHASE_LABEL[event.phase]}
+                  </span>
+                </div>
+              </div>
+              <span className="shrink-0 text-xs text-brand-muted">
+                {eventDate(event)}
+                {event.isApproximate ? " (approx.)" : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+
+  const transactionsCard = (
+    <Card>
+      <CardHeader title="Recent Transactions" />
+      {activity.length === 0 ? (
+        <p className="text-sm text-brand-muted">
+          Nothing has moved yet. Trades, signings and pick movements show up
+          here.
+        </p>
+      ) : (
+        <ul className="space-y-3">
+          {activity.map((item) => (
+            <li key={item.id} className="flex items-start gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-dark">
+                {ACTIVITY_ICON[item.type]}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-semibold text-brand-dark">
+                    {item.type}
+                    {item.teams ? (
+                      <span className="font-normal text-brand-muted">
+                        {" "}
+                        — {item.teams}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 text-xs text-brand-muted">
+                    {timeAgo(item.date)}
+                  </span>
+                </div>
+                {item.description ? (
+                  <p className="mt-0.5 text-xs text-brand-muted">
+                    {item.description}
+                  </p>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3">
@@ -227,9 +310,13 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* V7 item 10 — League Overview at the top: the record, roster and
-          cap tiles moved into it. Notifications and Recent news beside it. */}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+      {attention.length > 0 ? <Attention items={attention} /> : null}
+
+      {/* V8 item 10 — desktop: two columns that stack on their own, so a
+          short card never leaves a gap. Left: League Overview and the league
+          wall. Right: notifications, news, calendar, transactions. Draft
+          Assets is gone; picks live on the Draft Pick page. */}
+      <div className="hidden items-start gap-5 lg:grid lg:grid-cols-2">
         <LeagueFinancesCard
           leagueId={leagueId}
           myTeamId={team.id}
@@ -239,124 +326,28 @@ export default function DashboardPage() {
         <div className="space-y-5">
           <NotificationsCard leagueId={leagueId} />
           <RecentNewsCard leagueId={leagueId} />
+          {calendarCard}
+          {transactionsCard}
         </div>
       </div>
 
-      {attention.length > 0 ? <Attention items={attention} /> : null}
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <Card>
-          <CardHeader title="League Calendar" />
-          {upcoming.length === 0 ? (
-            <p className="text-sm text-brand-muted">
-              The commissioner has not put any dates on the calendar.
-            </p>
-          ) : (
-            <ul className="divide-y divide-brand-border">
-              {upcoming.map((event) => (
-                <li
-                  key={event.id}
-                  className="flex items-start justify-between gap-3 py-2.5"
-                >
-                  <div className="flex items-start gap-3">
-                    <span className="mt-0.5 shrink-0 text-brand-muted">
-                      <FiCalendar className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-brand-dark">
-                        {event.title}
-                      </p>
-                      <span
-                        className={`mt-1 inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${PHASE_COLOR[event.phase]}`}
-                      >
-                        {PHASE_LABEL[event.phase]}
-                      </span>
-                    </div>
-                  </div>
-                  <span className="shrink-0 text-xs text-brand-muted">
-                    {eventDate(event)}
-                    {event.isApproximate ? " (approx.)" : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <Card>
-          <CardHeader title="Draft Assets" href="/my-team/draft-picks" />
-          {data.draftAssets.total === 0 ? (
-            <p className="text-sm text-brand-muted">
-              No picks on the books. The commissioner generates them from Draft
-              Picks.
-            </p>
-          ) : (
-            <ul className="divide-y divide-brand-border">
-              {data.draftAssets.byYear.map((year) => (
-                <li
-                  key={year.seasonStartYear}
-                  className="flex items-center justify-between py-2.5 text-sm"
-                >
-                  <span className="font-medium text-brand-dark">
-                    {year.seasonStartYear}
-                  </span>
-                  <span className="text-brand-muted">
-                    {[
-                      year.firstRound > 0 ? `${year.firstRound} × 1st` : null,
-                      year.secondRound > 0 ? `${year.secondRound} × 2nd` : null,
-                      year.viaTrade > 0 ? `${year.viaTrade} via trade` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card>
-          <CardHeader title="Recent Transactions" />
-          {activity.length === 0 ? (
-            <p className="text-sm text-brand-muted">
-              Nothing has moved yet. Trades, signings and pick movements show up
-              here.
-            </p>
-          ) : (
-            <ul className="space-y-3">
-              {activity.map((item) => (
-                <li key={item.id} className="flex items-start gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-dark">
-                    {ACTIVITY_ICON[item.type]}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-semibold text-brand-dark">
-                        {item.type}
-                        {item.teams ? (
-                          <span className="font-normal text-brand-muted">
-                            {" "}
-                            — {item.teams}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="shrink-0 text-xs text-brand-muted">
-                        {timeAgo(item.date)}
-                      </span>
-                    </div>
-                    {item.description ? (
-                      <p className="mt-0.5 text-xs text-brand-muted">
-                        {item.description}
-                      </p>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+      {/* Phone: one column — League Overview, notifications, news, the
+          league wall, calendar, transactions. */}
+      <div className="space-y-5 lg:hidden">
+        <LeagueFinancesCard
+          leagueId={leagueId}
+          myTeamId={team.id}
+          standings={table?.standings ?? []}
+          onRecordClick={(teamId) => setRecordTeamId(teamId)}
+          between={
+            <>
+              <NotificationsCard leagueId={leagueId} />
+              <RecentNewsCard leagueId={leagueId} />
+            </>
+          }
+        />
+        {calendarCard}
+        {transactionsCard}
       </div>
 
       <StandingsModal
