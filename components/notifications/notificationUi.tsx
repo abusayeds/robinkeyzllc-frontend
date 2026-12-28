@@ -9,9 +9,11 @@ import { setActiveLeague } from "@/lib/store/features/activeLeagueSlice";
 import {
   useMarkNotificationReadMutation,
   useMyLeaguesQuery,
+  type ApiLeague,
   type AppNotification,
   type NotificationType,
 } from "@/lib/store/api";
+import type { AppDispatch } from "@/lib/store/store";
 
 /** V6 (App fixes, Notifications item 7): one icon and label per kind. */
 // PDF page 29: the icon sits in a plain grey circle.
@@ -48,6 +50,26 @@ export function notificationLink(link: string | null): string | null {
 }
 
 /**
+ * Moves the app into a notification's league: the league, and the role its
+ * screen needs (a League Office page, or a league with no team of the user's,
+ * is the commissioner's view). Also used when a push is tapped (V8 item 8).
+ */
+export function enterLeague(dispatch: AppDispatch, league: ApiLeague, link: string | null) {
+  dispatch(
+    setActiveLeague({
+      id: league.id,
+      name: league.name,
+      logo: league.logo,
+      role: league.leagueRole,
+      visibility: league.visibility,
+      hasTeam: Boolean(league.team),
+    }),
+  );
+  const commissionerPage = link?.startsWith("/league-office") || !league.team;
+  dispatch(setRole(commissionerPage ? "commissioner" : "owner"));
+}
+
+/**
  * V6 (item 2 and 6): opening a notification marks it read, switches the app
  * to its league when it belongs to another one, and opens its screen.
  */
@@ -63,20 +85,7 @@ export function useOpenNotification(onOpened?: () => void) {
     const link = notificationLink(n.link);
     if (n.leagueId && n.leagueId !== active?.id) {
       const league = leagues.find((l) => l.id === n.leagueId);
-      if (league) {
-        dispatch(
-          setActiveLeague({
-            id: league.id,
-            name: league.name,
-            logo: league.logo,
-            role: league.leagueRole,
-            visibility: league.visibility,
-            hasTeam: Boolean(league.team),
-          }),
-        );
-        const commissionerPage = link?.startsWith("/league-office") || !league.team;
-        dispatch(setRole(commissionerPage ? "commissioner" : "owner"));
-      }
+      if (league) enterLeague(dispatch, league, link);
     }
     if (link) {
       onOpened?.();

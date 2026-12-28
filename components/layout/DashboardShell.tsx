@@ -10,6 +10,7 @@ import Header from "./Header";
 import MobileBottomNav from "./MobileBottomNav";
 import MobileBottomNavCommissioner from "./MobileBottomNavCommissioner";
 import IosHomeScreenPrompt from "@/components/push/IosHomeScreenPrompt";
+import { useLeagueFromLink } from "./useLeagueFromLink";
 
 export default function DashboardShell({
   children,
@@ -36,6 +37,9 @@ export default function DashboardShell({
       dispatch(setContractsViewTeamId(null));
     }
   }, [pathname, dispatch]);
+  // V8 item 8: a tapped push carries ?league=ID; the page waits until the
+  // app has moved into that league.
+  const switchingLeague = useLeagueFromLink();
   const isOwner = hydrated && role === "owner";
   const isCommissioner =
     hydrated &&
@@ -63,7 +67,7 @@ export default function DashboardShell({
               localStorage, which the server render cannot see, so the page
               is drawn once the browser has it. Rendering it on the server
               too was the "Hydration failed" error on every league page. */}
-          {hydrated ? children : null}
+          {hydrated && !switchingLeague ? children : null}
         </main>
       </div>
       {isOwner ? <MobileBottomNav /> : null}

@@ -58,9 +58,11 @@ export default function TradeCenterPage() {
   // "Trade" button lands on a builder that already has the deal started
   // rather than an empty one.
   const params = useSearchParams();
-  // ?tab=pending opens Pending Trades (a sign-and-trade approval links here).
+  // ?tab=pending opens Pending Trades (a sign-and-trade approval links here);
+  // ?tab=block opens the Trade Block (V8 item 8: the trade block push).
   useEffect(() => {
     if (params.get("tab") === "pending") setTab("Pending Trades");
+    if (params.get("tab") === "block") setTab("Trade Block");
   }, [params]);
   const fromFinder = useMemo(() => {
     const team = Number(params.get("team"));
