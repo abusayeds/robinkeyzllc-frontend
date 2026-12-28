@@ -146,7 +146,31 @@ export const playerApi = baseApi.injectEndpoints({
         { type: "Rosters" as const, id: leagueId },
       ],
     }),
+
+    // V8 item 14 — the card's Bio tab.
+    playerBio: builder.query<
+      PlayerBioTabData,
+      { leagueId: number; playerId: number }
+    >({
+      query: ({ leagueId, playerId }) =>
+        `/leagues/${leagueId}/players/${playerId}/bio`,
+      transformResponse: (r: ApiResponse<PlayerBioTabData>) => unwrap(r),
+      providesTags: (_result, _error, { leagueId }) => [
+        { type: "Rosters" as const, id: leagueId },
+      ],
+    }),
   }),
 });
 
-export const { usePlayerProfileQuery } = playerApi;
+/** V8 item 14 — his details, and his moves and news in this league. */
+export type PlayerBioTabData = {
+  details: { label: string; value: string }[];
+  items: {
+    date: string;
+    kind: "transaction" | "news";
+    tag: string;
+    text: string;
+  }[];
+};
+
+export const { usePlayerProfileQuery, usePlayerBioQuery } = playerApi;

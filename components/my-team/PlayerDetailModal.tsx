@@ -31,6 +31,7 @@ import {
 } from "@/lib/store/api/endpoints/tradeApi";
 import { SLOT_LABEL, STATUS_LABEL } from "@/lib/store/api/endpoints/rosterApi";
 import { useModalShell } from "@/lib/useModalShell";
+import PlayerBioTab from "./PlayerBioTab";
 import {
   usePlayerHistoryQuery,
   type PlayerHistoryContract,
@@ -134,6 +135,8 @@ const TABS = [
   ["stats", "Stats"],
   ["gameLog", "Game Log"],
   ["awards", "Awards"],
+  // V8 item 14 — last, after Awards.
+  ["bio", "Bio"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -147,7 +150,7 @@ const smallButton =
  * The shared player card (V7 items 14 and 23, PDF pages 16–22).
  *
  * A hero header with his fantasy team's logo behind it, the rank / salary /
- * years strip, and five tabs: Overview, Contract, Stats, Game Log, Awards.
+ * years strip, and six tabs: Overview, Contract, Stats, Game Log, Awards, Bio.
  *
  * Reads `GET /leagues/:leagueId/players/:playerId/profile`, which carries the
  * bio, the league's own contract, season averages, the career table and the
@@ -221,7 +224,7 @@ export default function PlayerDetailModal({
             <div
               role="tablist"
               aria-label="Player card"
-              className="mt-3 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-brand-border px-4"
+              className="mt-3 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-brand-border px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {TABS.map(([key, label]) => (
                 <button
@@ -229,7 +232,15 @@ export default function PlayerDetailModal({
                   type="button"
                   role="tab"
                   aria-selected={tab === key}
-                  onClick={() => setTab(key)}
+                  onClick={(event) => {
+                    setTab(key);
+                    // On a phone the bar scrolls: keep the picked tab in view.
+                    event.currentTarget.scrollIntoView({
+                      block: "nearest",
+                      inline: "nearest",
+                      behavior: "smooth",
+                    });
+                  }}
                   className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-xs font-semibold transition ${
                     tab === key
                       ? "border-brand-cta text-brand-dark"
@@ -259,13 +270,15 @@ export default function PlayerDetailModal({
                 <StatsTab data={data} avora={avora} />
               ) : tab === "gameLog" ? (
                 <GameLogTab data={data} />
-              ) : (
+              ) : tab === "awards" ? (
                 <AwardsTab
                   honors={honors}
                   loading={honorsLoading}
                   seasonStartYear={data.seasonStartYear}
                 />
-              )}
+              ) : leagueId ? (
+                <PlayerBioTab leagueId={leagueId} playerId={playerId} />
+              ) : null}
             </div>
           </div>
         )}
