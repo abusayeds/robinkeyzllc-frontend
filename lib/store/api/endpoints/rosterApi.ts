@@ -245,6 +245,14 @@ export type TeamRosterView = {
    * in each season the team holds his rights without a contract.
    */
   capHoldCells: CapHoldCell[];
+  /** V8 item 12 — every season's dead money, this one included. */
+  deadMoneyCells?: {
+    id: number;
+    playerId: number | null;
+    name: string;
+    seasonStartYear: number;
+    amount: number;
+  }[];
   players: RosterPlayer[];
 };
 

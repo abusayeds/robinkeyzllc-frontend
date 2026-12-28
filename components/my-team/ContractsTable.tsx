@@ -1,160 +1,99 @@
 "use client";
 
 import { useMemo, type ReactNode } from "react";
-import type {
-  CapHoldCell,
-  ContractSeason,
-  RosterPlayer,
-} from "@/lib/store/api/endpoints/rosterApi";
-import { money } from "@/lib/money";
-import type { CapHoldRow } from "@/lib/store/api/endpoints/salaryApi";
-import CapHoldList from "./CapHoldList";
+import type { RosterPlayer } from "@/lib/store/api/endpoints/rosterApi";
 import { tenDayLastDay } from "./contract-actions/ActionModals";
+import {
+  CellText,
+  cellOf,
+  seasonLabel,
+  short,
+  type DeadCell,
+  type HoldIndex,
+  type SortState,
+} from "./contractsShared";
 
-const short = (value: number) => {
-  if (Math.abs(value) >= 1_000_000)
-    return `$${(value / 1_000_000).toFixed(1)}M`;
-  if (Math.abs(value) >= 1_000) return `$${Math.round(value / 1_000)}K`;
-  return `$${value}`;
-};
-
-const seasonLabel = (startYear: number) =>
-  `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
-
-/** Frontend-phase legend — same dots/labels as old-design-reference. */
-const LEGEND: { label: string; dot: string }[] = [
-  { label: "Player Option", dot: "bg-blue-500" },
-  { label: "Team Option", dot: "bg-brand-cta" },
-  { label: "Non-Guaranteed", dot: "bg-amber-500" },
-  { label: "Partial Guarantee", dot: "bg-amber-400" },
-  { label: "Dead Cap", dot: "bg-red-500" },
-  { label: "Cap Hold", dot: "bg-brand-muted" },
-];
-
-type SeasonTag = {
-  label: string;
-  text: string;
-  chip: string;
-};
-
-/** The file's own shorthand, colored like the frontend-phase contracts page. */
-const tagFor = (season: ContractSeason): SeasonTag | null => {
-  if (season.optionType === "player")
-    return {
-      label: "PO",
-      text: "text-blue-600",
-      chip: "bg-blue-50 text-blue-700",
-    };
-  if (season.optionType === "team")
-    return {
-      label: "TO",
-      text: "text-brand-cta-dark",
-      chip: "bg-brand-soft text-brand-cta-dark",
-    };
-  if (season.optionType === "earlyTermination")
-    return {
-      label: "ETO",
-      text: "text-brand-muted",
-      chip: "bg-brand-soft text-brand-muted",
-    };
-  if (season.guaranteeType === "none")
-    return {
-      label: "NG",
-      text: "text-amber-600",
-      chip: "bg-amber-50 text-amber-700",
-    };
-  if (season.guaranteeType === "partial")
-    return {
-      label: "PG",
-      text: "text-amber-600",
-      chip: "bg-amber-50 text-amber-700",
-    };
-  return null;
-};
-
-function SeasonCell({ season }: { season: ContractSeason | undefined }) {
-  if (!season) return <span className="text-brand-border">—</span>;
-  const tag = tagFor(season);
-
+/** The badges after a name: two-way, 10-day, RFA. */
+export function NameBadges({ player }: { player: RosterPlayer }) {
   return (
-    <span className={`whitespace-nowrap ${tag?.text ?? "text-brand-dark"}`}>
-      {short(season.capHit)}
-      {tag ? (
-        <span
-          className={`ml-1 rounded px-1 py-0.5 text-[9px] font-bold ${tag.chip}`}
-        >
-          {tag.label}
+    <>
+      {player.slotType === "twoWay" ? (
+        <span className="shrink-0 rounded bg-brand-soft px-1 py-px text-[9px] font-bold text-brand-muted">
+          TW
         </span>
       ) : null}
-    </span>
+      {player.contract?.type === "tenDay" ? (
+        <span
+          className="shrink-0 rounded bg-brand-soft px-1 py-px text-[9px] font-bold text-brand-muted"
+          title={`10-day contract${player.contract.endsAt ? `, last day ${tenDayLastDay(player.contract.endsAt)}` : ""}`}
+        >
+          10-Day
+        </span>
+      ) : null}
+      {player.contract?.rfaOnExpiry ? (
+        <span
+          className="shrink-0 rounded bg-brand-soft px-1 py-px text-[9px] font-bold text-brand-muted"
+          title="Restricted free agent when this contract expires"
+        >
+          RFA
+        </span>
+      ) : null}
+    </>
   );
+}
+
+export const playerSub = (player: RosterPlayer) =>
+  [player.position, `${player.birdYears} Bird`].filter(Boolean).join(" · ");
+
+/** Dead money grouped into one row per player, each season in its column. */
+export function deadRowsOf(dead: DeadCell[]) {
+  const rows = new Map<
+    string,
+    { name: string; bySeason: Map<number, number> }
+  >();
+  for (const cell of dead) {
+    const row = rows.get(cell.name) ?? { name: cell.name, bySeason: new Map() };
+    row.bySeason.set(
+      cell.seasonStartYear,
+      (row.bySeason.get(cell.seasonStartYear) ?? 0) + cell.amount,
+    );
+    rows.set(cell.name, row);
+  }
+  return [...rows.values()];
 }
 
 /**
- * V6 — a season the team holds his rights without a contract carries only a
- * cap hold, labelled "CH $12.4M" so it isn't mistaken for a salary. The rule
- * that set it shows on hover.
+ * V8 item 12 — the contracts table. The selected season is shaded; a season
+ * heading selects it (and on a computer sorts by it, again to reverse);
+ * empty seasons are blank; dead money sits above Total.
  */
-function HoldCell({ hold }: { hold: CapHoldCell }) {
-  return (
-    <span
-      className="whitespace-nowrap text-brand-muted"
-      title={hold.basis ?? "Cap hold"}
-      data-testid="cap-hold-cell"
-    >
-      <span className="mr-1 rounded bg-brand-soft px-1 py-0.5 text-[9px] font-bold text-brand-muted ring-1 ring-brand-border">
-        CH
-      </span>
-      {short(hold.amount)}
-      {/* V7 item 12 — a rookie-scale hold is the higher of the formula and
-          his qualifying offer, so the QO shows beneath it. */}
-      {hold.qualifyingOffer ? (
-        <span
-          className="block text-[10px] text-brand-muted"
-          data-testid="cap-hold-qo"
-        >
-          QO {short(hold.qualifyingOffer)}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
 export default function ContractsTable({
   players,
   seasons,
-  deadMoneyRows,
-  capHoldRows,
-  capHoldCells,
+  selected,
+  sort,
+  onSeasonHeader,
+  onPlayerHeader,
+  holds,
+  dead,
   onView,
   renderActions,
+  compact = false,
 }: {
   players: RosterPlayer[];
   seasons: number[];
-  deadMoneyRows: { id: number; name: string; amount: number }[];
-  capHoldRows: CapHoldRow[];
-  capHoldCells: CapHoldCell[];
+  selected: number;
+  sort: SortState;
+  onSeasonHeader: (year: number) => void;
+  onPlayerHeader: () => void;
+  holds: HoldIndex;
+  dead: DeadCell[];
   onView: (player: RosterPlayer) => void;
-  /**
-   * V6 3.1 — the row's action menu. Left out when looking at somebody else's
-   * team, which is view-only (3.13), so the column is not drawn at all.
-   */
-  renderActions?: (player: RosterPlayer) => ReactNode;
+  renderActions: (player: RosterPlayer) => ReactNode;
+  /** The phone's Full table: narrower cells, the name column fixed. */
+  compact?: boolean;
 }) {
-  // Each hold sits in its own season's column.
-  const holdByCell = useMemo(
-    () =>
-      new Map(
-        capHoldCells.map((cell) => [
-          `${cell.leaguePlayerId}-${cell.seasonStartYear}`,
-          cell,
-        ]),
-      ),
-    [capHoldCells],
-  );
-
-  // Totals are summed from the same rows the table prints, so a column and its
-  // footer cannot disagree.
+  // Totals are summed from the contracts the table prints.
   const totals = useMemo(
     () =>
       seasons.map((year) =>
@@ -167,155 +106,143 @@ export default function ContractsTable({
       ),
     [players, seasons],
   );
+  const deadRows = useMemo(() => deadRowsOf(dead), [dead]);
+
+  const pad = compact ? "px-3 py-2.5" : "px-4 py-3";
+  const shade = (year: number) => (year === selected ? "bg-emerald-50/70" : "");
+  const arrow = (active: boolean) =>
+    active ? (sort.dir === "asc" ? " ▲" : " ▼") : "";
+  const nameCol = compact
+    ? "sticky left-0 z-10 w-[8.5rem] min-w-[8.5rem] max-w-[8.5rem] shadow-[1px_0_0_#E5EBE8]"
+    : "w-[17rem] min-w-[14rem]";
 
   return (
-    <div className="min-w-0 space-y-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-brand-muted">
-        {LEGEND.map((item) => (
-          <span key={item.label} className="flex items-center gap-1.5">
-            <span className={`h-2 w-2 rounded-full ${item.dot}`} />
-            {item.label}
-          </span>
-        ))}
-      </div>
-
-      <div className="overflow-x-auto rounded-xl border border-brand-border bg-white shadow-card">
-      <table className="w-full min-w-[640px] text-xs sm:min-w-[760px] sm:text-sm">
-        <thead className="bg-brand-soft/60 text-left text-[11px] font-semibold uppercase tracking-wide text-brand-muted">
-          <tr>
-            <th className="sticky left-0 z-10 bg-brand-soft py-2.5 w-[7.5rem] min-w-[7.5rem] max-w-[7.5rem] px-2 shadow-[1px_0_0_#E5EBE8] sm:w-auto sm:min-w-0 sm:max-w-none sm:px-4 sm:shadow-none">
-              Player
+    <div className="overflow-x-auto">
+      <table
+        className={`w-full ${compact ? "min-w-[44rem] text-[13px]" : "min-w-[60rem] text-sm"}`}
+      >
+        <thead>
+          <tr className="border-b border-brand-border text-[11px] font-semibold uppercase tracking-[0.08em]">
+            <th
+              className={`${nameCol} bg-white text-left ${pad} ${compact ? "pl-4" : "pl-6"}`}
+            >
+              <button
+                type="button"
+                onClick={onPlayerHeader}
+                className="uppercase tracking-[0.08em] text-brand-muted hover:text-brand-dark"
+              >
+                Player{arrow(sort.by === "name")}
+              </button>
             </th>
             {seasons.map((year) => (
-              <th key={year} className="whitespace-nowrap px-2 py-2.5 text-right sm:px-3">
-                {seasonLabel(year)}
+              <th
+                key={year}
+                className={`${pad} text-right ${shade(year)} ${
+                  year === selected ? "text-brand-cta-dark" : "text-brand-muted"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onSeasonHeader(year)}
+                  className="whitespace-nowrap uppercase tracking-[0.08em] hover:text-brand-dark"
+                  data-testid={`season-head-${year}`}
+                >
+                  {seasonLabel(year)}
+                  {arrow(sort.by === "season" && sort.year === year)}
+                </button>
               </th>
             ))}
-            {/* V5 asked for this column, and asked that it not be frozen on a
-                phone — so it is an ordinary last column rather than a second
-                sticky one. */}
-            {renderActions ? (
-              <th className="px-3 py-2.5 text-right">Actions</th>
-            ) : null}
+            <th className={`${pad} w-14`} />
           </tr>
         </thead>
         <tbody className="divide-y divide-brand-border">
           {players.map((player) => (
-            <tr key={player.id}>
-              <td className="sticky left-0 z-10 bg-white py-2.5 w-[7.5rem] min-w-[7.5rem] max-w-[7.5rem] px-2 shadow-[1px_0_0_#E5EBE8] sm:w-auto sm:min-w-0 sm:max-w-none sm:px-4 sm:shadow-none">
+            <tr key={player.id} className="group">
+              <td
+                className={`${nameCol} bg-white ${pad} ${compact ? "pl-4" : "pl-6"}`}
+              >
                 <button
                   type="button"
                   onClick={() => onView(player)}
                   className="block w-full min-w-0 text-left"
                   title={player.name}
                 >
-                  <span className="flex min-w-0 items-center gap-1.5 font-medium text-brand-dark hover:underline">
+                  <span className="flex min-w-0 items-center gap-1.5 font-semibold text-brand-dark hover:underline">
                     <span className="truncate">{player.name}</span>
-                    {player.slotType === "twoWay" ? (
-                      <span className="inline-flex shrink-0 rounded bg-brand-dark/10 px-1 py-0.5 text-[10px] font-bold text-brand-dark">
-                        TW
-                      </span>
-                    ) : null}
-                    {player.contract?.type === "tenDay" ? (
-                      <span
-                        className="inline-flex shrink-0 rounded bg-brand-dark/10 px-1 py-0.5 text-[10px] font-bold text-brand-dark"
-                        title={`10-day contract${player.contract.endsAt ? `, last day ${tenDayLastDay(player.contract.endsAt)}` : ""}`}
-                      >
-                        10-Day
-                      </span>
-                    ) : null}
-                    {player.contract?.rfaOnExpiry ? (
-                      <span
-                        className="inline-flex shrink-0 rounded bg-brand-soft px-1 py-0.5 text-[10px] font-bold text-brand-muted"
-                        title="Restricted free agent when this contract expires"
-                      >
-                        RFA
-                      </span>
-                    ) : null}
+                    <NameBadges player={player} />
                   </span>
-                  <span className="block truncate text-[10px] text-brand-muted sm:text-[11px]">
-                    {[player.position, `${player.birdYears} bird`]
-                      .filter(Boolean)
-                      .join(" · ")}
+                  <span className="block truncate text-xs text-brand-muted">
+                    {playerSub(player)}
                   </span>
                 </button>
               </td>
               {seasons.map((year) => (
-                <td
-                  key={year}
-                  className="px-2 py-2.5 text-right text-brand-dark sm:px-3"
-                >
-                  {(() => {
-                    const season = player.contract?.seasons.find(
-                      (s) => s.seasonStartYear === year,
-                    );
-                    // Only where he isn't under contract that season, and
-                    // never for a two-way player.
-                    const hold =
-                      !season && player.slotType !== "twoWay"
-                        ? holdByCell.get(`${player.id}-${year}`)
-                        : undefined;
-                    return hold ? (
-                      <HoldCell hold={hold} />
-                    ) : (
-                      <SeasonCell season={season} />
-                    );
-                  })()}
+                <td key={year} className={`${pad} text-right ${shade(year)}`}>
+                  <CellText cell={cellOf(player, year, holds)} />
                 </td>
               ))}
-              {renderActions ? (
-                <td className="px-3 py-2.5 text-right">
+              <td className={`${pad} text-right`}>
+                <span
+                  className={
+                    compact
+                      ? ""
+                      : "opacity-40 transition group-hover:opacity-100 focus-within:opacity-100"
+                  }
+                >
                   {renderActions(player)}
+                </span>
+              </td>
+            </tr>
+          ))}
+          {deadRows.map((row) => (
+            <tr key={`dead-${row.name}`} className="bg-red-50/70">
+              <td
+                className={`${nameCol} bg-red-50 ${pad} ${compact ? "pl-4" : "pl-6"}`}
+              >
+                <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-red-600">
+                  Dead money
+                </span>
+                <span className="block truncate font-semibold text-brand-dark">
+                  {row.name}
+                </span>
+              </td>
+              {seasons.map((year) => (
+                <td
+                  key={year}
+                  className={`${pad} text-right font-semibold text-red-600 ${
+                    year === selected ? "bg-red-100/60" : ""
+                  }`}
+                >
+                  {row.bySeason.get(year)
+                    ? compact
+                      ? short(row.bySeason.get(year) ?? 0)
+                      : `$${(row.bySeason.get(year) ?? 0).toLocaleString("en-US")}`
+                    : null}
                 </td>
-              ) : null}
+              ))}
+              <td />
             </tr>
           ))}
         </tbody>
-        <tfoot className="border-t-2 border-brand-border bg-brand-soft/40 text-sm font-semibold">
-          <tr>
-            <td className="sticky left-0 z-10 bg-brand-soft py-2.5 text-brand-muted w-[7.5rem] min-w-[7.5rem] max-w-[7.5rem] px-2 shadow-[1px_0_0_#E5EBE8] sm:w-auto sm:min-w-0 sm:max-w-none sm:px-4 sm:shadow-none">
+        <tfoot>
+          <tr className="border-t border-brand-border font-bold text-brand-dark">
+            <td
+              className={`${nameCol} bg-white ${pad} ${compact ? "pl-4" : "pl-6"}`}
+            >
               Total
             </td>
             {totals.map((total, index) => (
               <td
                 key={seasons[index]}
-                className="px-2 py-2.5 text-right text-brand-dark sm:px-3"
+                className={`${pad} text-right ${shade(seasons[index])}`}
               >
                 {short(total)}
               </td>
             ))}
-            {renderActions ? <td /> : null}
+            <td />
           </tr>
         </tfoot>
       </table>
-
-      {deadMoneyRows.length > 0 || capHoldRows.length > 0 ? (
-        <div className="grid gap-4 border-t border-brand-border px-4 py-3 sm:grid-cols-2">
-          {deadMoneyRows.length > 0 ? (
-            <div>
-              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-red-600">
-                <span className="h-2 w-2 rounded-full bg-red-500" />
-                Dead money this season
-              </p>
-              <ul className="mt-1.5 space-y-1">
-                {deadMoneyRows.map((row) => (
-                  <li
-                    key={row.id}
-                    className="flex justify-between text-xs text-brand-muted"
-                  >
-                    <span className="text-brand-dark">{row.name}</span>
-                    <span className="font-medium text-red-600">
-                      {money(row.amount)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          <CapHoldList rows={capHoldRows} />
-        </div>
-      ) : null}
-      </div>
     </div>
   );
 }

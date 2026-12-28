@@ -4,13 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import SourceTradeModal from "@/components/trade-center/SourceTradeModal";
 import { tpeAlsoFrom } from "@/lib/tpe";
-import type { OutlookSeason } from "@/lib/store/api/endpoints/salaryApi";
 import type { TradeExceptionRow } from "@/lib/store/api/endpoints/tradeApi";
 import { money } from "@/lib/money";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
-
-const seasonLabel = (startYear: number) =>
-  `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
 
 const dated = (value: string) =>
   new Date(value).toLocaleDateString("en-US", {
@@ -42,144 +38,6 @@ function remainingLife(expiresAt: string): { label: string; tone: string } {
     label: `${days} days left`,
     tone: "bg-emerald-100 text-emerald-700",
   };
-}
-
-/**
- * Article 6 — what this payroll could still sign with, for the season the
- * page is showing.
- *
- * There is no Use button. Signing with an exception is Article 9, which is
- * not built, and a button that does nothing is worse than no button.
- */
-export function SeasonExceptionsCard({ season }: { season: OutlookSeason }) {
-  if (season.exceptions.length === 0) return null;
-
-  return (
-    <CollapsibleSection
-      storageKey="contracts:exceptions"
-      title={
-        <span className="text-sm font-bold text-brand-dark">
-          Exceptions · {seasonLabel(season.seasonStartYear)}
-        </span>
-      }
-      subtitle="Greyed out means not available at this payroll. Trade exceptions are listed below."
-    >
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-        {season.exceptions.map((one) => (
-          <div
-            key={one.key}
-            className={`rounded-lg border px-3 py-2.5 ${
-              one.available
-                ? "border-brand-border bg-white"
-                : "border-dashed border-brand-border bg-brand-soft/40"
-            }`}
-          >
-            <p
-              className={`text-xs font-semibold ${
-                one.available ? "text-brand-dark" : "text-brand-muted"
-              }`}
-            >
-              {one.label}
-            </p>
-            <p
-              className={`mt-0.5 text-base font-bold ${
-                one.available ? "text-brand-dark" : "text-brand-muted"
-              }`}
-            >
-              {one.amount === null
-                ? "Always"
-                : one.available || one.blockedBy
-                  ? money(one.amount)
-                  : "—"}
-              {one.amount !== null && !one.available && !one.blockedBy ? (
-                <span className="ml-1 text-[11px] font-normal text-brand-muted">
-                  of {money(one.amount)}
-                </span>
-              ) : null}
-            </p>
-            <p
-              className={`mt-0.5 text-[10px] ${
-                one.blockedBy ? "text-red-500" : "text-brand-muted"
-              }`}
-            >
-              {one.why ??
-                (one.expiresAt
-                  ? `One-year signing · use by ${new Date(one.expiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`
-                  : one.amount === null
-                    ? "Minimum contracts"
-                    : "Full amount available")}
-            </p>
-          </div>
-        ))}
-      </div>
-    </CollapsibleSection>
-  );
-}
-
-/** The roster line, and what is being paid to players who have left. */
-export function RosterAndDeadMoneyStrip({
-  standard,
-  twoWay,
-  maxRosterSize,
-  maxTwoWay,
-  deadMoneyRows,
-  seasonStartYear,
-}: {
-  standard: number;
-  twoWay: number;
-  maxRosterSize: number;
-  maxTwoWay: number;
-  deadMoneyRows: { id: number; name: string; amount: number }[];
-  /** The season the strip is describing, for the dead-money line. */
-  seasonStartYear: number;
-}) {
-  const open = Math.max(0, maxRosterSize - standard);
-
-  return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-brand-border bg-white px-4 py-3 shadow-card">
-      {/* V6 — wraps on a phone instead of breaking "3 / 15" over two lines. */}
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-muted">
-          Roster
-        </span>
-        <span className="whitespace-nowrap text-sm font-bold text-brand-dark">
-          {standard} / {maxRosterSize}
-        </span>
-        <span className="flex gap-0.5" aria-hidden>
-          {Array.from({ length: maxRosterSize }, (_, index) => (
-            <span
-              key={index}
-              className={`h-3 w-1.5 rounded-sm ${
-                index < standard ? "bg-brand-cta" : "bg-brand-soft"
-              }`}
-            />
-          ))}
-        </span>
-        <span className="whitespace-nowrap text-[11px] text-brand-muted">
-          · {twoWay} / {maxTwoWay} two-way ·{" "}
-          <span className={open === 0 ? "text-red-500" : "text-brand-cta-dark"}>
-            {open} open spot{open === 1 ? "" : "s"}
-          </span>
-        </span>
-      </div>
-
-      {deadMoneyRows.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-red-500">
-            Dead money
-          </span>
-          {deadMoneyRows.map((row) => (
-            <span key={row.id} className="text-[11px] text-brand-muted">
-              {row.name} · {seasonLabel(seasonStartYear)}{" "}
-              <span className="font-semibold text-brand-dark">
-                {money(row.amount)}
-              </span>
-            </span>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
 /** How much of an exception is left, coloured by how close it is to empty. */

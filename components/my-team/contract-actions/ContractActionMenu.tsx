@@ -16,10 +16,13 @@ export default function ContractActionMenu({
   playerName,
   actions,
   onPick,
+  onView,
 }: {
   playerName: string;
   actions: MenuAction[];
   onPick: (choice: ActionChoice) => void;
+  /** V8 item 12 — "View player card", first in the menu. */
+  onView?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [waiveOpen, setWaiveOpen] = useState(false);
@@ -65,7 +68,7 @@ export default function ContractActionMenu({
     };
   }, [open]);
 
-  if (actions.length === 0) return null;
+  if (actions.length === 0 && !onView) return null;
 
   const pick = (choice: ActionChoice) => {
     setOpen(false);
@@ -94,6 +97,20 @@ export default function ContractActionMenu({
           style={place}
           className="fixed z-40 max-h-[70vh] w-64 overflow-y-auto rounded-lg border border-brand-border bg-white py-1 text-left shadow-xl"
         >
+          {onView ? (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="action-view-card"
+              onClick={() => {
+                setOpen(false);
+                onView();
+              }}
+              className="block w-full px-3 py-2 text-left text-sm font-medium text-brand-dark hover:bg-brand-soft"
+            >
+              View player card
+            </button>
+          ) : null}
           {actions.map((action) => {
             const greyed = action.state === "disabled";
             const isWaive = action.key === "waive" && !greyed;
