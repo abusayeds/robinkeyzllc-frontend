@@ -61,7 +61,8 @@ export const capYearApi = baseApi.injectEndpoints({
 
     /**
      * Global NBA contract database for Startup Draft.
-     * balldontlie has no contract endpoint — Super Admin loads rows here.
+     * Synced nightly from balldontlie (V8 item 9); Super Admin can load
+     * rows here for anyone the feed lacks.
      */
     loadContractReferences: builder.mutation<
       { written: number; skippedUnknownPlayers: number[] },

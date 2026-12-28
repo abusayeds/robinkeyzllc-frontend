@@ -14,6 +14,7 @@ import { ROLE_LABEL } from "@/lib/store/features/authSlice";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import { endSession } from "@/lib/store/session";
 import { useHydrated } from "@/lib/useHydrated";
+import { useSetupMode } from "@/lib/useSetupMode";
 import ActionCenterBadge from "./ActionCenterBadge";
 
 const ROOT_HREFS = new Set([
@@ -173,11 +174,22 @@ function SidebarContent({
   // The role is read from localStorage, so the server cannot know it. Holding
   // the role-specific markup back for one render keeps the two in agreement.
   const hydrated = useHydrated();
-  const nav = !hydrated
+  // V8 item 9: an import league has no startup draft to set up.
+  const setupMode = useSetupMode();
+  const roleNav = !hydrated
     ? []
     : role === "admin" && adminViewingLeague
       ? commissionerNav
       : navForRole(role);
+  const nav =
+    setupMode === "import"
+      ? roleNav.map((section) => ({
+          ...section,
+          items: section.items.filter(
+            (item) => item.href !== "/league-office/startup-draft",
+          ),
+        }))
+      : roleNav;
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   function handleLogout() {

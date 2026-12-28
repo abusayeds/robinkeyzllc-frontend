@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { LuGripVertical } from "react-icons/lu";
 import TeamLogo from "@/components/ui/TeamLogo";
 import { getApiErrorMessage } from "@/lib/store/api/baseApi";
@@ -18,6 +19,7 @@ import {
 import { canManageLeague } from "@/lib/store/features/activeLeagueSlice";
 import { useAppSelector } from "@/lib/store/hooks";
 import { useHydrated } from "@/lib/useHydrated";
+import { useSetupMode } from "@/lib/useSetupMode";
 import {
   DRAFT_STATUS_LABEL,
   DRAFT_STATUS_TONE,
@@ -31,7 +33,22 @@ import {
 
 const POOL_LIMIT = 9;
 
+/**
+ * V8 item 9: an import league has no startup draft, so this page cannot be
+ * opened there; it goes back to the League Office.
+ */
 export default function CommissionerStartupDraft() {
+  const router = useRouter();
+  const setupMode = useSetupMode();
+
+  useEffect(() => {
+    if (setupMode === "import") router.replace("/league-office");
+  }, [setupMode, router]);
+
+  return setupMode === "startup" ? <StartupDraftSettings /> : null;
+}
+
+function StartupDraftSettings() {
   const activeLeague = useAppSelector((s) => s.activeLeague.current);
   const leagueId = activeLeague?.id;
   const [refreshContracts, { isLoading: refreshing }] = useRefreshLeagueContractsMutation();
@@ -530,8 +547,8 @@ export default function CommissionerStartupDraft() {
               </h2>
               <p className="mt-1 text-xs text-brand-muted">
                 The startup draft uses every active NBA player. Salaries come
-                from the global contract database, which the Super Admin loads
-                — the NBA feed publishes no contracts.
+                from the global contract database, synced nightly from the NBA
+                feed.
               </p>
             </div>
 

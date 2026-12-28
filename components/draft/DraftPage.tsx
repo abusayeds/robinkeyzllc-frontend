@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useSetupMode } from "@/lib/useSetupMode";
 import RookieDraft from "./RookieDraft";
 import StartupDraft from "./StartupDraft";
 
@@ -22,6 +23,18 @@ export default function DraftPage({
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>(initialTab);
+  // V8 item 9: an import league has no startup draft, so the tab is gone and
+  // its address opens the Rookie Draft instead.
+  const setupMode = useSetupMode();
+  const isImport = setupMode === "import";
+  const tabs = isImport ? TABS.filter((t) => t !== "Startup Draft") : TABS;
+  const shown: Tab = isImport ? "Rookie Draft" : tab;
+
+  useEffect(() => {
+    if (isImport && syncRoute && initialTab === "Startup Draft") {
+      router.replace(TAB_ROUTE["Rookie Draft"]);
+    }
+  }, [isImport, syncRoute, initialTab, router]);
 
   function selectTab(next: Tab) {
     setTab(next);
@@ -38,13 +51,13 @@ export default function DraftPage({
       </div>
 
       <div className="flex gap-1 rounded-lg border border-brand-border p-0.5">
-        {TABS.map((item) => (
+        {tabs.map((item) => (
           <button
             key={item}
             type="button"
             onClick={() => selectTab(item)}
             className={`rounded-md px-3 py-1.5 text-sm font-semibold transition ${
-              tab === item
+              shown === item
                 ? "bg-brand-cta text-white"
                 : "text-brand-muted hover:text-brand-dark"
             }`}
@@ -54,7 +67,11 @@ export default function DraftPage({
         ))}
       </div>
 
-      {tab === "Rookie Draft" ? <RookieDraft /> : <StartupDraft />}
+      {shown === "Rookie Draft" ? (
+        <RookieDraft />
+      ) : setupMode === null ? null : (
+        <StartupDraft />
+      )}
     </div>
   );
 }

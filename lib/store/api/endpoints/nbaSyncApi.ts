@@ -22,6 +22,8 @@ export type NightlyStatus = {
   keyConfigured: boolean;
   lastGamesSync: SyncRun | null;
   lastStatsSync: SyncRun | null;
+  /** V8 item 9: the newest contract sync, finished or still running. */
+  lastContractSync: SyncRun | null;
   weeksAwaitingSettlement: number;
 };
 
@@ -114,6 +116,16 @@ export const nbaSyncApi = baseApi.injectEndpoints({
       invalidatesTags: ["NbaSync", "Rosters"],
     }),
 
+    /**
+     * V8 item 9: real NBA contracts. Starts the pull and answers at once;
+     * "Last Contract Sync" shows when it finished.
+     */
+    syncContracts: builder.mutation<{ started: boolean }, void>({
+      query: () => ({ url: `/nba/sync/contracts`, method: "POST" }),
+      transformResponse: (r: ApiResponse<{ started: boolean }>) => unwrap(r),
+      invalidatesTags: ["NbaSync"],
+    }),
+
     /** Last night's games and lines, injuries, then any week due to settle. */
     runNightly: builder.mutation<NightlyStatus, void>({
       query: () => ({ url: `/nba/sync/nightly`, method: "POST" }),
@@ -132,5 +144,6 @@ export const {
   useSyncCareersMutation,
   useSyncBackfillMutation,
   useSyncInjuriesMutation,
+  useSyncContractsMutation,
   useRunNightlyMutation,
 } = nbaSyncApi;

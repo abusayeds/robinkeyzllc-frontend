@@ -9,6 +9,7 @@ import {
   useSyncBackfillMutation,
   useSyncCareersMutation,
   useSyncInjuriesMutation,
+  useSyncContractsMutation,
   useSyncPlayersMutation,
   useSyncRunsQuery,
   useSyncSeasonAveragesMutation,
@@ -69,6 +70,7 @@ export default function NbaDataSyncPage() {
   const [syncCareers] = useSyncCareersMutation();
   const [syncBackfill] = useSyncBackfillMutation();
   const [syncInjuries] = useSyncInjuriesMutation();
+  const [syncContracts] = useSyncContractsMutation();
   const [runNightly] = useRunNightlyMutation();
 
   /**
@@ -138,6 +140,13 @@ export default function NbaDataSyncPage() {
       done: "Injury board refreshed.",
     },
     {
+      key: "contracts",
+      label: "Contracts",
+      hint: "Every player's real contract: salary each season, options, guarantees and contract type. Runs in the background for a few minutes; Last Contract Sync updates when it finishes.",
+      run: () => syncContracts().unwrap(),
+      done: "Contract sync started. It takes a few minutes.",
+    },
+    {
       key: "nightly",
       label: "Run Nightly Job Now",
       hint: "Last two nights of games and lines, injuries, then any league week due to settle.",
@@ -168,7 +177,7 @@ export default function NbaDataSyncPage() {
       </div>
 
       {status ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <StatCard
             label="API Key"
             value={status.keyConfigured ? "Configured" : "Missing"}
@@ -178,6 +187,14 @@ export default function NbaDataSyncPage() {
           <StatCard
             label="Last Games Sync"
             value={when(status.lastGamesSync?.finishedAt ?? null)}
+          />
+          <StatCard
+            label="Last Contract Sync"
+            value={
+              status.lastContractSync?.status === "running"
+                ? "Running…"
+                : when(status.lastContractSync?.finishedAt ?? null)
+            }
           />
           <StatCard
             label="Weeks Awaiting Settlement"

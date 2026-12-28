@@ -79,8 +79,9 @@ export default function PlatformContractsPage() {
       <div>
         <h1 className="text-xl font-bold text-brand-dark">Player Contracts</h1>
         <p className="text-sm text-brand-muted">
-          Load the global contract database Startup Draft uses. The NBA feed
-          publishes no contracts — these figures keep every league in sync.
+          The global contract database Startup Draft uses. It syncs nightly
+          from the NBA feed (NBA Data Sync → Contracts); load rows here for
+          anyone the feed lacks.
         </p>
       </div>
 
