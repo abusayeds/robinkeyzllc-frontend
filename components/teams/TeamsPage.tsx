@@ -56,8 +56,11 @@ export default function TeamsPage() {
     { skip: !leagueId || past },
   );
 
-  const savedTeams = archivedTeams.data?.data as ArchivedTeams | undefined;
-  const savedStandings = archivedStandings.data?.data as
+  // currentData, not data: data keeps the last season that loaded, so a
+  // season with no snapshot would still show that season's teams.
+  const savedTeams = archivedTeams.currentData?.data as
+    ArchivedTeams | undefined;
+  const savedStandings = archivedStandings.currentData?.data as
     ArchivedStandings | undefined;
   const teamList = past ? savedTeams?.list : liveTeams;
   const salaries = past ? savedTeams?.salaries : liveSalaries;
@@ -66,7 +69,9 @@ export default function TeamsPage() {
       ? { standings: savedStandings.table }
       : undefined
     : liveTable;
-  const isLoading = past ? archivedTeams.isLoading : liveLoading;
+  const isLoading = past
+    ? archivedTeams.isFetching && !archivedTeams.currentData
+    : liveLoading;
   const notSaved = past && archivedTeams.isError;
   const { data: memberships = [] } = useMyLeaguesQuery(undefined, {
     skip: !leagueId,
@@ -169,7 +174,7 @@ export default function TeamsPage() {
       <div>
         <h1 className="text-xl font-bold text-brand-dark">Teams</h1>
         <p className="text-sm text-brand-muted">
-          {rows.length} teams
+          {notSaved ? seasonLabel(season ?? 0) : `${rows.length} teams`}
           {salaries ? ` · ${seasonLabel(salaries.seasonStartYear)} Season` : ""}
           {past && savedStandings?.champion
             ? ` · Champion: ${savedStandings.champion.team}`
@@ -204,14 +209,17 @@ export default function TeamsPage() {
         />
       </div>
 
-      {past && archivedTeams.data ? (
+      {past && archivedTeams.currentData ? (
         <p className="text-xs text-brand-muted">
-          As the {archivedTeams.data.label} season ended. Saved{" "}
-          {new Date(archivedTeams.data.savedAt).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          })}
+          As the {archivedTeams.currentData.label} season ended. Saved{" "}
+          {new Date(archivedTeams.currentData.savedAt).toLocaleDateString(
+            "en-US",
+            {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            },
+          )}
           .
         </p>
       ) : null}
