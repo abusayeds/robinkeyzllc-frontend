@@ -46,7 +46,9 @@ export default function DraftPage({
       <div>
         <h1 className="text-xl font-bold text-brand-dark">Draft</h1>
         <p className="text-sm text-brand-muted">
-          Rookie and startup draft boards, clock, and pick queue.
+          {isImport
+            ? "Rookie draft board, clock, and pick queue."
+            : "Rookie and startup draft boards, clock, and pick queue."}
         </p>
       </div>
 
